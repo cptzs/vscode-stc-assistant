@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <title>STC Assistant for VS Code</title>
+  <g fill="none" stroke="#999999" stroke-width="22" stroke-linecap="round">
+    <path d="M88 25v27m40-27v27m40-27v27M88 204v27m40-27v27m40-27v27"/>
+    <path d="M25 88h27m-27 40h27m-27 40h27M204 88h27m-27 40h27m-27 40h27"/>
+  </g>
+  <rect x="44" y="44" width="168" height="168" rx="26" fill="#585858"/>
+  <path d="M171 84H109L84 109L103 128H153L172 147L147 172H85" fill="none"
+        stroke="#cecece" stroke-width="20" stroke-linecap="round" stroke-linejoin="bevel"/>
+</svg>

@@ -293,7 +293,7 @@ function factory(){
     }
     for(let i=0;i<r.tail;i++)push(0,'_nop_();');
     body.push('}');
-    const warn=['软件忙等会占用 CPU。按随包编译器典型指令估算，实际时长受优化、等待状态和中断影响。'];
+    const warn=['软件忙等会占用 CPU。按 CLI 0.93 典型指令估算，实际时长受优化、等待状态和中断影响。'];
     if(target<50)warn.push('短延时受函数内联影响较大，请用示波器核对。');
     return {body,base:name,prototypes:['void '+name+'(void);'],call:name+'();',stats:[['目标时长',seconds(sec)],['估算时钟数',r.cycles.toLocaleString('en-US')],['嵌套循环',depth?depth+' 层':'仅 NOP']],
       summary:c.core+'  ·  '+freq(hz)+'  ·  '+(factor===1?'未校正':'校正系数 '+fmt(factor))+'  ·  无需定时器',warn,calc:r};

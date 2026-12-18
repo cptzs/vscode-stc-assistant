@@ -21,7 +21,7 @@ function memory(hex){
 async function readInfo(folder,token,hex){
   const file=path.join(folder,'stc-compile-info.json');
   const st=await fs.lstat(file).catch(()=>null);
-  if(!st?.isFile()||st.nlink!==1||st.size>32*1024*1024)throw Error('未读到当次编译的调试信息，请使用随附的 VS Code 和 CLI。');
+  if(!st?.isFile()||st.nlink!==1||st.size>32*1024*1024)throw Error('未读到当次编译的调试信息，请使用兼容的 VS Code 和 CLI 0.93。');
   const raw=JSON.parse(await fs.readFile(file,'utf8'));
   if(raw.token!==token||raw.hex!==digest(hex))throw Error('编译批次或 HEX 摘要不匹配。');
   return raw;

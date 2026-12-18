@@ -1,0 +1,121 @@
+'use strict';
+const v=require('vscode'),crypto=require('node:crypto');
+const resources=require('./resources');
+function html(nonce){
+  return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}';">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style nonce="${nonce}">
+body{padding:clamp(16px,4vw,46px);line-height:1.55}main{max-width:720px;margin:auto}
+header,footer,.row{display:flex;align-items:center;gap:14px;justify-content:space-between}
+h1{font-size:1.65em;font-weight:600;margin:3px 0 6px}p{margin:5px 0 14px}
+small,p,.sub{color:var(--vscode-descriptionForeground)}small{font-size:.94em}
+button{font:inherit;color:var(--vscode-button-foreground);background:var(--vscode-button-background);border:1px solid transparent;border-radius:4px;padding:5px 13px;white-space:nowrap;cursor:pointer}
+button:hover{background:var(--vscode-button-hoverBackground)}#check{color:var(--vscode-textLink-foreground);background:none;padding-right:0}
+button:disabled{opacity:.48;cursor:default}button:focus-visible,input:focus-visible{outline:1px solid var(--vscode-focusBorder);outline-offset:3px}
+#list{margin:20px 0;border:1px solid var(--vscode-widget-border,var(--vscode-panel-border));border-radius:7px}
+.row{padding:12px 16px}.row+.row{border-top:1px solid var(--vscode-panel-border)}
+b{display:block;font-family:var(--vscode-editor-font-family);font-weight:600}
+.state{flex-shrink:0;color:var(--vscode-editorWarning-foreground)}.ready{color:var(--vscode-testing-iconPassed,var(--vscode-textLink-foreground))}
+label{display:flex;gap:9px;margin:19px 0;cursor:pointer}input{width:16px;height:16px;flex-shrink:0;accent-color:var(--vscode-button-background)}
+footer{border-top:1px solid var(--vscode-panel-border);padding-top:14px;margin-top:16px}
+#status{overflow-wrap:anywhere}.error{color:var(--vscode-errorForeground)}
+progress{width:100%;height:5px;accent-color:var(--vscode-progressBar-background)}[hidden]{display:none!important}
+@media(max-width:420px){footer{align-items:stretch;flex-direction:column}.row{padding:10px}.sub{font-size:.9em}}
+</style></head><body><main>
+<small>STC Assistant for VS Code</small>
+<header><h1>官方开发资源</h1><button id="check">重新检查</button></header>
+<p>一次检查编译器和芯片头文件库。缺失的文件会一起下载，已校验的文件继续使用。</p>
+<section id="list" aria-label="资源清单"></section>
+<p>下载来源为 STC 官方发布站 www.stcaimcu.com 和网页 IDE stcide.stcaimcu.com。逐个核对文件的 SHA-256 后在本机部署。不会上传工程或连接开发板。</p>
+<label id="terms"><input id="consent" type="checkbox"><span>我承诺尊重 STC 版权，遵守相关许可和开源协议。通过此功能获取的官方资源仅用于个人学习或兴趣开发，不用于商用发布。</span></label>
+<small>此确认只适用于本次资源部署。官方资源的权利归原权利人所有，各开源组件沿用各自的许可证。</small>
+<footer><span id="status" role="status" aria-live="polite">正在检查本机资源…</span>
+<button id="go" disabled>下载并部署</button><button id="stop" hidden>停止</button></footer>
+<progress id="progress" max="100" hidden></progress>
+</main><script nonce="${nonce}">
+const api=acquireVsCodeApi(),el=id=>document.getElementById(id);
+let busy=false,needed=false;
+function controls(){
+ el('go').disabled=busy||!needed||!el('consent').checked;
+ el('consent').disabled=busy||!needed;
+ el('check').disabled=busy;
+ el('terms').hidden=!needed&&!busy;
+ el('go').hidden=busy||!needed;el('stop').hidden=!busy;el('progress').hidden=!busy;
+}
+function line(tag,text,cls){const x=document.createElement(tag);x.textContent=text;x.className=cls||'';return x}
+function inspect(){el('consent').checked=false;el('check').disabled=el('go').disabled=true;api.postMessage({action:'check'})}
+el('check').onclick=inspect;el('consent').onchange=controls;
+el('go').onclick=()=>{if(!busy&&needed&&el('consent').checked){busy=true;controls();api.postMessage({action:'deploy',consent:true})}};
+el('stop').onclick=()=>api.postMessage({action:'stop'});
+window.addEventListener('message',({data})=>{
+ if(data.progress){el('status').textContent=data.progress;el('status').className='';if(Number.isFinite(data.percent))el('progress').value=data.percent;return}
+ busy=false;el('consent').checked=false;
+ const rows=data.rows||[],count=rows.filter(r=>r.state!=='ready').length;
+ needed=count>0;el('list').replaceChildren();
+ for(const r of rows){
+   const row=line('div','','row'),info=line('div','');
+   info.append(line('b',r.name),line('span',r.purpose,'sub'));
+   row.append(info,line('span',({ready:'✓ 已就绪',local:'可离线部署',missing:'待下载'})[r.state],'state '+r.state));el('list').append(row);
+ }
+ el('go').textContent=rows.some(r=>r.state==='missing')?'下载并部署':'从本机部署';
+ el('status').className=data.error?'error':'';
+ el('status').textContent=data.error||(count?'有 '+count+' 项需要部署':'全部就绪，可离线使用。');
+ controls();
+});
+inspect();
+</script></body></html>`;
+}
+function attach(ctx,tools,ui,output,after){
+  const home=ctx.globalStorageUri.fsPath;
+  let panel,offered=false;
+  function open(){
+    if(!v.workspace.isTrusted)return;
+    if(panel){panel.reveal();return;}
+    const p=panel=v.window.createWebviewPanel('stcAssistant.resources','STC 官方资源',v.ViewColumn.Active,
+      {enableScripts:true,localResourceRoots:[],retainContextWhenHidden:true});
+    let step,closed=false,running=false,serial=0;
+    const post=data=>{if(!closed)void p.webview.postMessage(data);};
+    async function inspect(error){
+      const id=++serial;
+      try{
+        const {rows}=await resources.check(home,tools);
+        if(id===serial)post({rows,error});
+      }catch(e){if(id===serial)post({error:e.message});}
+    }
+    p.onDidDispose(()=>{closed=true;step?.stop();if(panel===p)panel=undefined;});
+    p.webview.onDidReceiveMessage(async message=>{
+      if(!v.workspace.isTrusted||closed)return;
+      if(message?.action==='stop'){step?.stop();return;}
+      if(running)return;
+      if(message?.action==='check')return inspect();
+      if(message?.action!=='deploy'||message.consent!==true)return;
+      running=true;serial++;
+      let error;
+      try{
+        await ui.run('deployResources',undefined,async task=>{
+          step=task;
+          const report=Object.assign((progress,percent)=>{task(progress,percent);post({progress,percent});},task);
+          await resources.deploy(home,tools,message.consent,report);
+          after();
+          return true;
+        });
+      }catch(e){error=e.code==='STC_STOP'?'已停止部署。':e.message;output.appendLine(error);}
+      finally{step=undefined;running=false;await inspect(error);}
+    });
+    p.webview.html=html(crypto.randomBytes(18).toString('hex'));
+  }
+  async function suggest(){
+    if(panel||offered||!v.workspace.isTrusted)return;
+    offered=true;
+    const {rows}=await resources.check(home,tools);
+    const n=rows.filter(x=>x.state==='missing').length;
+    if(n&&!panel){
+      const choice=await v.window.showInformationMessage('STC助手有 '+n+' 项官方资源尚未就绪。检查本机文件无需联网。','检查并部署');
+      if(choice)open();
+    }
+  }
+  ctx.subscriptions.push({dispose(){panel?.dispose();}});
+  return {open,suggest};
+}
+module.exports={attach,html};

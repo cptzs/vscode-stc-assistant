@@ -14,7 +14,7 @@ async function newProject(out,ui){
   const layout=await window.showQuickPick([
     {id:'ide',label:'STC IDE',description:p.devices[target]?.compatible?'按 v3 结构本地使用，网页版暂不支持编译此型号':'生成官方 v3 工程包和空循环 main.c'},
     {id:'aicube',label:'AiCube 源码目录',description:'Sources / inc / lib，图形配置由 AiCube 生成'},
-    {id:'classroom',label:'分模块教学工程',description:'src / include / drivers'}],{title:'选择工程结构 · 仅生成器件头文件引用与空循环'});
+    {id:'classroom',label:'分模块工程',description:'src / include / drivers'}],{title:'选择工程结构 · 仅生成器件头文件引用与空循环'});
   if(!layout)return;
   const dest=await empty('选择或创建空文件夹，完成后在当前窗口打开');if(!dest)return;
   await forms.create(dest.fsPath,target,layout.id);
@@ -56,10 +56,10 @@ function attach(ctx,out,register,compile,ui,refresh,serial){
     syncing=(async()=>{
       try{
         const version=await offline.headers(base);
-        out.appendLine('已校验并部署本地三份寄存器参考头文件  '+version+'  '+home);
-        if(manual)out.info('三份 STC 寄存器定义已离线校验，可在 include 行按 F12 查看。');
+        out.appendLine('已校验并部署 STC芯片头文件库  '+version+'  '+home);
+        if(manual)out.info('STC芯片头文件库已就绪，可在 include 行按 F12 查看。');
         return version;
-      }catch(e){out.appendLine('参考头文件同步失败，本地编译可继续使用内置定义。'+e.message);if(manual)throw e;}
+      }catch(e){out.appendLine('参考头文件同步失败，本地编译可继续使用内置定义。'+e.message);if(manual){out.info(e.message);await commands.executeCommand('stcClass.resources');}}
     })();
     try{return await syncing;}finally{syncing=null;}
   };
@@ -112,7 +112,7 @@ function attach(ctx,out,register,compile,ui,refresh,serial){
         if(matches.length!==1)throw Error('请连接唯一的 USB Writer 或在面板中明确选择设备，按板卡说明重新上电。');
         c.usbPath=matches[0].path;
       }
-      const extra=(target==='STC32G144K246'&&!swd?'仅适用于未划分用户系统区的教学板，将使用原厂默认系统区设置。\n':'')+
+      const extra=(target==='STC32G144K246'&&!swd?'仅适用于未划分用户系统区的开发板，将使用原厂默认系统区设置。\n':'')+
         (target.startsWith('STC32G')?'本型号已完成模拟验证，尚未实板验证。\n':'');
       if(init)out.appendLine('本次配置串口  '+c.port+'  ·  '+c.baud+' bps\n'+init.summary+'\n'+init.next);
       if(init){

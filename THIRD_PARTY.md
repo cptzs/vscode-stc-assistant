@@ -6,7 +6,25 @@
 | OLED 6×8 ASCII 字模 | [生成脚本](tools/make-font.cjs) 和输出 | 项目自绘 5×7 点阵并留出一列和一行间距，采用 MIT。 |
 | newisp-cli 1.1.2 | [独立工具源码](tools/newisp) | 基于 [Jihao2048/newisp-cli](https://github.com/Jihao2048/newisp-cli) 提交 `3f7067f440aef138f04b3aa3b11d3430c6420a59` 的修改版。保留 [GPL v3](tools/newisp/LICENSE)、[修改说明](tools/newisp/STC-ASSISTANT.md) 及上游声明。插件通过独立进程调用。 |
 | HIDAPI | newisp 的上游依赖 | 保留 [上游许可选择和声明](tools/newisp/third_party/hidapi/LICENSE.txt)。 |
-| STC251-CLI 0.93 | 只保留版本及摘要 | 由构建者从 [STC 发布帖](https://www.stcaimcu.com/thread-25182-1-1.html) 另行获取。 |
-| STC 寄存器参考头文件 | 只保留文件名、版本及摘要 | 由构建者另行提供，来源为 [STC IDE](https://stcide.stcaimcu.com/)。 |
+| STC251-CLI 0.93 | 只保留版本及摘要 | 用户勾选确认后，扩展自动读取 [STC 官方发布页](https://www.stcaimcu.com/thread-25182-1-1.html) 的公开附件，校验原包和两个编译脚本。 |
+| STC芯片头文件库 | 只保留文件名、版本及摘要 | 勾选确认后，扩展从 [STC 网页 IDE](https://stcide.stcaimcu.com/) 的公开数据读取或生成参考文件，逐个验证。 |
 
-本仓库的 MIT 许可仅覆盖项目自有内容。厂商工具、设备资料及其商标归各自权利人所有。仓库不包含 Keil 工具链、STC 官方编译器、官方 IDE 或预编译的插件包。
+## 标准头文件与运算支持
+
+| 使用的接口 | 由谁提供 | 进入编译的内容 |
+| --- | --- | --- |
+| [`stdint.h`](插件源码/offline/stdlib/common/stdint.h)、[`stdbool.h`](插件源码/offline/stdlib/common/stdbool.h) | STC助手的 MIT 兼容头文件 | 按需将类型和宏加入编译副本。`uint32_t` 映射为 `unsigned long`，`bool` 映射为 `unsigned char`，提供 `true` 和 `false` |
+| [`string.h`](插件源码/offline/stdlib/common/string.h) | 扩展提供编辑器声明，STC251-CLI 提供实际实现 | `strlen`、`strcpy` 等使用编译器内置支持 |
+| STC32 的 [`math.h`](插件源码/offline/stdlib/c251/math.h) | 扩展提供编辑器声明，STC251-CLI 提供实际实现 | `sin`、`sqrt` 等由编译器处理。STC8 的 [`math.h`](插件源码/offline/stdlib/c51/math.h) 只引入整数工具 |
+| `uint32_t` 乘、除、取余 | STC251-CLI 的目标代码生成和运行时支持 | 使用 C 运算符即可。四款目标均能在没有外部 `.lib` 时编译链接 |
+| [`stc_fixed.h`](插件源码/offline/stdlib/common/stc_fixed.h) | STC助手的 [C 源码](插件源码/runtime.js) | 引用时把 `stc_fixed.c` 加入编译副本，提供整数平方根与 Q15 正弦、余弦近似计算 |
+
+具体哪些头文件会参与编译见[标准库清单](插件源码/offline/stdlib-manifest.json)的 `stage` 字段。工程自带的同名头文件优先。
+
+[STC 官网另行提供的硬件运算库](https://stcai.com/khs)包括 MDU32、TFPU 和 DSP32。扩展没有捆绑或自动链接这些独立的 `.lib`。当前[工程导入](插件源码/project-items.js)只接受 `WC251LIB` 格式的静态库。普通运算能成功编译，不能证明程序使用了特定的硬件加速单元。
+
+## 使用官方资源
+
+GitHub Releases 提供已编译的扩展。公开 VSIX 不含 STC 编译器、寄存器头文件、官方 IDE 或 Keil 工具链。
+
+自动部署前，用户需确认尊重 STC 版权、遵守相关许可与开源协议，且通过此功能取得的官方资源仅用于个人学习或兴趣开发，不用于商用发布。此项确认是本项目对资源获取功能设置的使用条件。它不代表 STC 授予了额外权利，也不改变 MIT、GPL 等许可证已授予的权利。厂商文件、资料及商标归各自权利人所有。

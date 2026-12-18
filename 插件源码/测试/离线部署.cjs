@@ -4,6 +4,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const dist=require('../distribution'),local=require('../offline');
 const pkg=require('../package.json');
 async function main(){
+  assert.equal(pkg.displayName,'STC Assistant for VS Code');
+  assert.equal(pkg.publisher+'.'+pkg.name,'mcu-classroom.stc-classroom');
   assert.equal(pkg.icon,'icon.png');
   const icon=fs.readFileSync(path.join(__dirname,'..',pkg.icon));
   assert.equal(icon.subarray(0,8).toString('hex'),'89504e470d0a1a0a');

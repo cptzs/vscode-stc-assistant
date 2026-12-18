@@ -28,7 +28,7 @@ function attach(ctx,tools,dirs,output,ui){
     const op=ui.state?.();
     const debugging=!!op?.debug||v.debug.activeDebugSession?.type==='stc-link1d';
     const tips={project:dir?(multi?'选择工程\n':'')+dir+'\n'+info.target+' · '+info.port:'选择要操作的 STC 工程',
-      install:'管理离线编译器 · '+tools.status.label};
+      install:'管理编译器和官方资源 · '+tools.status.label};
     if(op)tips.stop=op.stopping?'等待当前任务安全结束':'停止'+op.title+'  ·  Shift+F5';
     const enabled=[];
     for(const key of permitted){

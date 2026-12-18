@@ -275,7 +275,7 @@ function attach(ctx,out,register,compile){
   register('linkDebug',async(dir,step)=>{
     if(active||pending)throw Error('已有 Link1D 调试会话。');
     const target=(await project.config(dir)).target;
-    if(!swd.supported(target))throw Error('Link1D 源码调试仅适用于 STC32 教学型号。');
+    if(!swd.supported(target))throw Error('Link1D 源码调试仅适用于 支持的 STC32 型号。');
     let c=await flash.read(dir,target);
     const original=JSON.stringify(c);
     flash.validate(c,target,true);

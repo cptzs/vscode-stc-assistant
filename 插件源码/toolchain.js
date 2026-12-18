@@ -1,6 +1,7 @@
 'use strict';
 const v=require('vscode'), path=require('node:path'),fs=require('node:fs/promises');
 const dist=require('./distribution');
+const bundled=require('node:fs').existsSync(path.join(__dirname,'offline',dist.nameFor(dist.pinned.version)));
 const key='stcAssistant.compilers.1';
 function create(ctx,out,refresh){
   const home=ctx.globalStorageUri.fsPath;
@@ -100,7 +101,7 @@ function create(ctx,out,refresh){
         return fallback;
       }
     }
-    if(options().get('autoDeploy',true)){
+    if(bundled&&options().get('autoDeploy',true)){
       try {
         out.appendLine('离线部署  使用 VSIX 随附的 STC251-CLI '+dist.pinned.version);
         const entry=await setup({step});
@@ -112,7 +113,7 @@ function create(ctx,out,refresh){
         if(current?.legacy){status.current=current;set('兼容旧版，仅编译工程');return current;}
         set('需要配置',e.message);
         if(!manual) {
-          v.window.showWarningMessage('STC助手自动部署未完成，离线机可选本地官方 ZIP。','编译器管理')
+          v.window.showWarningMessage('本地编译器部署未完成，请检查官方资源。','编译器管理')
             .then(a=>{if(a)v.commands.executeCommand('stcClass.install');});
           return;
         }
@@ -121,7 +122,10 @@ function create(ctx,out,refresh){
     status.current=current;
     if(!current)set('未部署');
     else set('兼容旧版，仅编译工程',current.dir);
-    if(manual&&!current) return manage(step);
+    if(manual&&!current){
+      if(!bundled){await v.commands.executeCommand('stcClass.resources');return;}
+      return manage(step);
+    }
     return current;
   }
   async function start(){
@@ -140,14 +144,16 @@ function create(ctx,out,refresh){
     step?.('选择编译器操作');
     const current=await running();
     const choices=[
-      {label:'$(package) 从随附原包部署或修复 0.93',description:'本机验证，无需联网',cmd:'install'},
+      {label:'$(cloud-download) 检查并部署官方资源',description:'编译器和寄存器头文件',cmd:'resources'},
+      ...(bundled?[{label:'$(package) 从本机原包部署或修复 0.93',description:'无需联网',cmd:'install'}]:[]),
       {label:'$(folder-opened) 从本地 ZIP 部署或更新',cmd:'local'},
       {label:'$(history) 切换或回退已安装版本',cmd:'switch'}
     ];
-    if(status.available)choices.unshift({label:'$(arrow-up) 更新至 '+status.available.version,cmd:'update'});
+    if(bundled&&status.available)choices.unshift({label:'$(arrow-up) 更新至 '+status.available.version,cmd:'update'});
     const pick=await v.window.showQuickPick(choices,{title:'STC助手  ·  编译器管理',placeHolder:current?'当前 '+current.version+'  ·  '+current.dir:'未检测到可用编译器',ignoreFocusOut:true},step?.token);
     step?.check?.();
     switch(pick?.cmd){
+      case 'resources':await v.commands.executeCommand('stcClass.resources');return;
       case 'install':return setup({step});
       case 'update':return setup({step});
       case 'local':return local(step);

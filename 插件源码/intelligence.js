@@ -42,15 +42,18 @@ function parse(text,source){
   }
   return items;
 }
-async function header(name){
+async function loadHeader(base,name){
   if(!registers.has(name))registers.set(name,(async()=>{
-    const source=await fs.readFile(path.join(__dirname,'offline','include',name),'utf8');
+    const source=await require('./offline').readHeader(base,name);
+    if(source===undefined)return {source:'',items:[]};
     return {source,items:parse(source,name)};
   })());
   return registers.get(name);
 }
 function attach(ctx,selector,locate,snapshot,tips,cpp){
-  require('./semantic-provider').attach(ctx,locate,header);
+  const header=name=>loadHeader(ctx.globalStorageUri.fsPath,name);
+  const invalidate=require('./semantic-provider').attach(ctx,locate,header);
+  ctx.subscriptions.push({dispose(){registers.clear();}});
   const cached=new Map();
   function symbols(file){
     const old=cached.get(file.path);
@@ -155,5 +158,6 @@ function attach(ctx,selector,locate,snapshot,tips,cpp){
       return new v.Location(v.Uri.file(file),new v.Position(at.length-1,at.at(-1).length));
     }
   }));
+  return ()=>{registers.clear();invalidate?.();};
 }
 module.exports={clean,fast,needsDialect,parse,attach};

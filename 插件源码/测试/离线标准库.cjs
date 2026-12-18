@@ -41,11 +41,25 @@ const root=path.resolve(__dirname,'..'),lab=fs.mkdtempSync(path.join(os.tmpdir()
    await run('#include <string.h>\n#include <stdlib.h>\n#include <stdio.h>\nchar putchar(char c){return c;}\nchar b[8];\nvolatile int n;\nvoid main(){sprintf(b,"%d",12);n=atoi(b)+strlen(b);while(1){} }');
    if(chip.edata)await run('#include <math.h>\n#include <float.h>\nvolatile float a=9.0f;\nvoid main(){a=sqrt(a)+FLT_DIG;while(1){} }');
    else await run('#include <stc_fixed.h>\nvolatile unsigned int a;\nvoid main(){a=stc_isqrt32(81UL);while(1){} }');
+   // Exercise actual arithmetic, not only header discovery. No external vendor libraries.
+   const mixed=await run([
+     '#include <stdint.h>','#include <stdbool.h>','#include <string.h>','#include <stc_fixed.h>',
+     ...(chip.edata?['#include <math.h>','volatile float angle=0.25f;','volatile float f;']:[]),
+     'volatile uint32_t a=123456UL,b=123UL,product,quotient,modulo;',
+     'volatile uint16_t root;','volatile bool enabled;','char buf[12];','void main(void){',
+     'strcpy(buf,"STC"); enabled=(strlen(buf)==3)?true:false;',
+     'product=a*b;quotient=a/b;modulo=a%b;root=stc_isqrt32(a);',
+     ...(chip.edata?['f=sin(angle)+sqrt(angle);']:[]),'while(1){}','}'
+   ].join('\n'));
+   assert.equal(mixed.libs.length,0);
+   const staged=new Set(mixed.files.filter(f=>f.synthetic).map(f=>f.path));
+   for(const name of ['stdint.h','stdbool.h','stc_fixed.h','stc_fixed.c'])assert(staged.has(name),name);
+   for(const name of ['string.h','math.h'])assert(!staged.has(name),name);
    await assert.rejects(run('#include <missing_lab.h>\nvoid main(){while(1){}}'),e=>e.transcript.includes('missing_lab.h'));
    fs.writeFileSync(path.join(base,'inc','stdint.h'),'#define CUSTOM_WIDTH 23\n');
    const user=await run('#include <stdint.h>\nvolatile int r;\nvoid main(){r=CUSTOM_WIDTH;while(1){} }');
    assert(!user.files.some(f=>f.synthetic));assert.equal(user.files[0].dependencies[0].found,'inc/stdint.h');
    console.log('PASS',target,headers.size,'headers',out.bytes,'bytes. Target code and user header precedence verified.');
  }
- assert.equal(total,24);console.log('PASS 4 multi-file printf projects, 24 additional CLI tests and 4 bad includes rejected.');
+ assert.equal(total,28);console.log('PASS 4 multi-file printf projects, 28 additional CLI tests and 4 bad includes rejected.');
 })().catch(e=>{console.error(e,e.transcript||'');process.exitCode=1;});

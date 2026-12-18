@@ -82,7 +82,7 @@ function create(ctx,locate){
     if(work)return work;
     if(api){api.didChangeCustomConfiguration(provider);return configure();}
     work=(async()=>{
-      const root=path.join(__dirname,'offline','include');
+      const offline=require('./offline');
       const stc=path.join(home,'STC');
       await fs.mkdir(stc,{recursive:true});
       for(const folder of [home,stc]){
@@ -94,7 +94,8 @@ function create(ctx,locate){
         if(!stat||await fs.readFile(file,'utf8')!==src)await fs.writeFile(file,src,'utf8');
       }
       for(const name of new Set(Object.values(p.devices).map(c=>c.header))){
-        const src=await fs.readFile(path.join(root,name),'utf8');
+        const src=await offline.readHeader(ctx.globalStorageUri.fsPath,name);
+        if(!src)return;
         await mirror(path.join(home,name),view(src));
         await mirror(path.join(stc,name),'#pragma once\n#include <'+name+'>\n');
       }

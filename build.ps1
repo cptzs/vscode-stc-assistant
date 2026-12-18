@@ -1,12 +1,12 @@
 #requires -Version 7.2
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][string]$Assets,
+    [string]$Assets,
     [string]$OutputDirectory = (Join-Path $PSScriptRoot '.build'),
     [switch]$Test
 )
 $ErrorActionPreference = 'Stop'
-$assetsDir = (Resolve-Path -LiteralPath $Assets).Path
+if ($Assets) { $assetsDir = (Resolve-Path -LiteralPath $Assets).Path }
 $source = Join-Path $PSScriptRoot '插件源码'
 $native = Join-Path $PSScriptRoot 'tools\newisp'
 $meta = Get-Content -LiteralPath ($source+'\package.json') -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -24,11 +24,13 @@ foreach ($tool in 'node.exe','cl.exe','cmake.exe','ctest.exe','git.exe') {
     if (!(Get-Command $tool -ErrorAction SilentlyContinue)) { throw "Missing $tool. Start an x64 Developer PowerShell." }
 }
 if ($env:VSCMD_ARG_TGT_ARCH -ne 'x64') { throw 'Use an x64 MSVC Developer PowerShell.' }
-Assert-Asset ($assetsDir+'\'+$zip) '86c6bd233151f08d52d41dcbea51979743317c4b44366c7021e4ec8aa8b07a67'
-foreach ($file in $headers.files.Keys) {
-    if ($file -eq 'version.txt') { continue }
-    if ($file -notmatch '^[A-Z0-9]+\.H$') { throw 'Invalid header name' }
-    Assert-Asset ($assetsDir+'\include\'+$file) $headers.files[$file]
+if ($Assets) {
+    Assert-Asset ($assetsDir+'\'+$zip) '86c6bd233151f08d52d41dcbea51979743317c4b44366c7021e4ec8aa8b07a67'
+    foreach ($file in $headers.files.Keys) {
+        if ($file -eq 'version.txt') { continue }
+        if ($file -notmatch '^[A-Z0-9]+\.H$') { throw 'Invalid header name' }
+        Assert-Asset ($assetsDir+'\include\'+$file) $headers.files[$file]
+    }
 }
 $tracked = @(& git.exe -C $PSScriptRoot -c core.quotepath=false ls-files -- tools/newisp)
 if ($LASTEXITCODE -or $tracked.Count -lt 1) { throw 'Clone the project with Git so the newisp source package can be built.' }
@@ -41,14 +43,16 @@ $null = [IO.Directory]::CreateDirectory($run)
 foreach ($d in '插件源码','示例工程','运算示例','Link1D调试') {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $d) -Destination (Join-Path $run $d) -Recurse
 }
-$inc = $stage+'\offline\include'
-$null = [IO.Directory]::CreateDirectory($inc)
-[IO.File]::WriteAllText($inc+'\version.txt',$headers.version,[Text.UTF8Encoding]::new($false))
-foreach ($file in $headers.files.Keys) {
-    if ($file -ne 'version.txt') { Copy-Item -LiteralPath ($assetsDir+'\include\'+$file) -Destination $inc }
-    Assert-Asset ($inc+'\'+$file) $headers.files[$file]
+if ($Assets) {
+    $inc = $stage+'\offline\include'
+    $null = [IO.Directory]::CreateDirectory($inc)
+    [IO.File]::WriteAllText($inc+'\version.txt',$headers.version,[Text.UTF8Encoding]::new($false))
+    foreach ($file in $headers.files.Keys) {
+        if ($file -ne 'version.txt') { Copy-Item -LiteralPath ($assetsDir+'\include\'+$file) -Destination $inc }
+        Assert-Asset ($inc+'\'+$file) $headers.files[$file]
+    }
+    Copy-Item -LiteralPath ($assetsDir+'\'+$zip) -Destination ($stage+'\offline')
 }
-Copy-Item -LiteralPath ($assetsDir+'\'+$zip) -Destination ($stage+'\offline')
 $generator = switch (($env:VisualStudioVersion -split '\.')[0]) {
     '18' { 'Visual Studio 18 2026' }
     '17' { 'Visual Studio 17 2022' }
@@ -82,11 +86,19 @@ function Set-HelperDigest([string]$Js,[string]$Constant,[string]$Exe) {
 }
 Set-HelperDigest 'flash.js' 'checksum' 'newisp.exe'
 Set-HelperDigest 'link.js' 'expected' 'Link1D.exe'
-Invoke-Checked node.exe @($stage+'\测试\离线部署.cjs')
+Invoke-Checked node.exe @($stage+'\测试\官方资源.cjs')
+if ($Assets) { Invoke-Checked node.exe @($stage+'\测试\离线部署.cjs') }
 if ($Test) {
-    foreach ($suite in '代码生成','离线标准库','空白工程','源码调试','SPI与ADC生成编译') {
+    $generatorArgs = @($stage+'\测试\代码生成.cjs')
+    if (!$Assets) { $generatorArgs += '--no-vendor' }
+    Invoke-Checked node.exe $generatorArgs
+}
+if ($Test -and $Assets) {
+    foreach ($suite in '离线标准库','空白工程','源码调试','SPI与ADC生成编译','实时诊断','语义高亮') {
         Invoke-Checked node.exe @(($stage+'\测试\'+$suite+'.cjs'))
     }
     Invoke-Checked node.exe @(($stage+'\测试\定长整数.cjs'),'--compile')
 }
-& ($stage+'\pack.ps1')
+$package = & ($stage+'\pack.ps1')
+& (Join-Path $PSScriptRoot 'tools\check-release.ps1') -Vsix $package.FullName
+$package

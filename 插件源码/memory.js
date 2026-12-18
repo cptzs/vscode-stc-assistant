@@ -2,7 +2,7 @@
 const {devices}=require('./project');
 const count=n=>Number.isSafeInteger(n)&&n>=0;
 const addr=n=>'0x'+n.toString(16).toUpperCase().padStart(2,'0');
-const missing='本次未取得可核对的区域报告。请用随附的 CLI 0.93 按 F7 重新编译。';
+const missing='本次未取得可核对的区域报告。请用 CLI 0.93 按 F7 重新编译。';
 const blank=key=>({key,used:null,limit:null,tip:missing});
 const detailKeys=['DATA','IDATA','STACK'];
 function details(target,usage,r){

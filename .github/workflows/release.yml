@@ -1,0 +1,49 @@
+name: Build and publish VSIX
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+concurrency:
+  group: stc-vsix-release
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Verify release tag and run offline tests
+        run: |
+          $version = (Get-Content -LiteralPath '.\插件源码\package.json' -Raw -Encoding UTF8 | ConvertFrom-Json).version
+          if ($version -notmatch '^\d+\.\d+\.\d+$' -or $env:GITHUB_REF_NAME -cne "v$version") {
+            throw 'The tag must match the extension version.'
+          }
+          .\test.ps1
+      - name: Compile x64 tools and package without STC binaries
+        run: |
+          $vswhere = 'C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe'
+          $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          & (Join-Path $vs 'Common7\Tools\Launch-VsDevShell.ps1') -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+          .\build.ps1 -Test
+          $files = @(Get-ChildItem -LiteralPath '.\.build' -Recurse -File -Filter '*.vsix')
+          if ($files.Count -ne 1) { throw 'Expected one release package' }
+          Copy-Item -LiteralPath $files[0].FullName -Destination '.\STC-Assistant.vsix'
+          .\tools\check-release.ps1 -Vsix '.\STC-Assistant.vsix'
+          $hash = (Get-FileHash -LiteralPath '.\STC-Assistant.vsix').Hash.ToLowerInvariant()
+          "$hash  STC-Assistant.vsix" | Set-Content -LiteralPath '.\STC-Assistant.vsix.sha256' -Encoding ascii
+      - name: Attach the verified VSIX and checksum to the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $notes = 'Windows x64 · VS Code 1.106+。安装下方 STC-Assistant.vsix 后运行「STC助手：检查并部署官方资源」。缺失项需阅读并勾选个人学习或兴趣开发用途确认后再下载。详见[安装指南](https://github.com/cptzs/vscode-stc-assistant/blob/main/BUILD.md)。'
+          gh release create $env:GITHUB_REF_NAME '.\STC-Assistant.vsix' '.\STC-Assistant.vsix.sha256' --verify-tag --latest --title "STC Assistant for VS Code $env:GITHUB_REF_NAME" --notes $notes

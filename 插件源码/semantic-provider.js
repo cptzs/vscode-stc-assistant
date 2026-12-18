@@ -99,5 +99,6 @@ function attach(ctx,locate,header){
       if(relevant(doc))invalidate();
     }),
     {dispose(){closed=true;clearTimeout(timer);cache.clear();}});
+  return invalidate;
 }
 module.exports={attach};

@@ -32,7 +32,7 @@ function report(config, text) {
     const limit=chip.compatible ? Math.min(chip[key],devices[chip.compatible][key]) : chip[key];
     if(chip.compatible && usage[key]>limit)throw Error(target+' 的 '+label+' 已超兼容编译范围 '+limit+' B。');
     rows.push(label + ' ' + usage[key] + ' / ' + limit + ' B'+(limit<chip[key]?'（硬件 '+chip[key]+' B）':''));
-    if (usage[key] >= warnAt[key]) warnings.push(label + ' 已用 ' + usage[key] + ' B，达到课堂提醒值 ' + warnAt[key] + ' B。');
+    if (usage[key] >= warnAt[key]) warnings.push(label + ' 已用 ' + usage[key] + ' B，达到提醒阈值 ' + warnAt[key] + ' B。');
   }
   return { usage, warnings, text: rows.join('    ') };
 }
@@ -146,7 +146,7 @@ async function build(snap,cache,entry,log,write=false,libraryNames=null,step=()=
       if(auto){
         step('生成源码行号和变量映射');
         try{
-          if(!trace)throw Error('该编译器版本尚未适配，请在编译器管理中切回随附的 0.93。');
+          if(!trace)throw Error('该编译器版本尚未适配，请在编译器管理中切回 0.93。');
           if(infoError)throw infoError;
           meta=require('./source-map').capture(snap,entry,info,data.toString('utf8'));
         }catch(e){result.mapError=e.message;}

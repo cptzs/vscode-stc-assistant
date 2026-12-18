@@ -34,6 +34,9 @@ async function activate(ctx){
   const tools=require('./toolchain').create(ctx,output,()=>refresh());
   const support=language.attach(ctx,tools,output,locate);
   const toolbar=require('./toolbar').attach(ctx,tools,()=>dirs,output,ui);
+  const resources=require('./resource-panel').attach(ctx,tools,ui,output,()=>{
+    support.resourcesChanged();refresh();
+  });
   ui.onChange(toolbar.update);
   let files=()=>{};
   refresh=()=>{if(!disposed){files();toolbar.update();}};
@@ -63,7 +66,7 @@ async function activate(ctx){
       support.backend();
       await tools.start();
       if(!disposed&&tools.status.current)await syncHeaders();
-      if(!disposed)support.recheck();
+      if(!disposed){support.recheck();void resources.suggest().catch(e=>output.appendLine(e.message));}
     }
   }
   function update(){
@@ -131,6 +134,7 @@ async function activate(ctx){
     step.check();
     return support.run(dir,true,true,true,step);
   },ui,()=>{refresh();output.select(toolbar.current(),true);void active();},serial);
+  register('resources',()=>resources.open(),false);
   register('install',async(_,step)=>{const x=await tools.manage(step);support.recheck();return x?.version;},false);
   register('update',async(_,step)=>{const x=await tools.checkUpdates(step);support.recheck();return x?.version;},false);
   register('manage',projectManager.manage);

@@ -1,11 +1,14 @@
 {
   "name": "stc-classroom",
-  "displayName": "STC助手",
-  "description": "面向 STC8、STC32 的离线教学开发环境，支持分组及批量文件管理、串口助手、软件延时、GPIO、定时器、ADC、PWM、串口和 SPI的片段与模块生成、STC 官方编译器、内存概览、语义高亮、实时诊断、下载与源码调试。",
-  "version": "2.15.5",
+  "displayName": "STC Assistant for VS Code",
+  "description": "STC助手 · STC8 / STC32 离线开发",
+  "version": "2.16.0",
   "icon": "icon.png",
   "publisher": "mcu-classroom",
   "license": "MIT",
+  "repository": {"type":"git","url":"https://github.com/cptzs/vscode-stc-assistant.git"},
+  "homepage": "https://github.com/cptzs/vscode-stc-assistant",
+  "keywords": ["STC助手","STC8","STC32","C51","C251","8051","Link1D","ISP","SWD"],
   "engines": {
     "vscode": "^1.106.0"
   },
@@ -141,7 +144,7 @@
           "type": "boolean",
           "scope": "machine",
           "default": true,
-          "description": "打开受信任的 STC 工程时，从 VSIX 自动部署或修复随附的 STC251-CLI 0.93。"
+          "description": "打开受信任的工程时允许部署本地已附带的编译器。此项不会发起网络请求。"
         },
         "stcClass.systemPortsOnly": {
           "type": "boolean",
@@ -153,7 +156,7 @@
           "type": "boolean",
           "default": true,
           "scope": "machine",
-          "description": "从 VSIX 校验并部署三份离线寄存器参考头文件，用于 F12 跳转。"
+          "description": "自动校验本机寄存器头文件，用于 F12 跳转。缺失时可在官方资源页确认下载。"
         }
       }
     },
@@ -162,6 +165,11 @@
         "command": "stcClass.build",
         "title": "STC助手：编译为 HEX",
         "icon": "$(tools)"
+      },
+      {
+        "command": "stcClass.resources",
+        "title": "STC助手：检查并部署官方资源",
+        "icon": "$(cloud-download)"
       },
       {
         "command": "stcClass.install",
@@ -373,6 +381,11 @@
           "command": "stcClass.toggleLabels",
           "when": "view == stcAssistant.toolbar",
           "group": "navigation@1"
+        },
+        {
+          "command": "stcClass.resources",
+          "when": "view == stcAssistant.toolbar",
+          "group": "compiler@0"
         },
         {
           "command": "stcClass.install",

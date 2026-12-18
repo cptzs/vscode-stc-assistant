@@ -2,13 +2,14 @@
   <img src="插件源码/icon.png" width="104" height="104" alt="STC助手芯片图标">
 </p>
 
-<h1 align="center">STC助手</h1>
+<h1 align="center">STC Assistant for VS Code</h1>
 
-<p align="center"><strong>在 VS Code 中开发 STC8 和 STC32 单片机</strong><br>
+<p align="center"><strong>STC助手 · 个人单片机开发工具</strong><br>
 从空白的 <code>main.c</code> 到多文件工程，编写、编译、下载和调试都在同一个窗口。</p>
 
 <p align="center">
-  <a href="BUILD.md"><strong>导入官方资源与构建</strong></a>　·　
+  <a href="https://github.com/cptzs/vscode-stc-assistant/releases/latest/download/STC-Assistant.vsix"><strong>下载最新版 VSIX ↓</strong></a>　·　
+  <a href="BUILD.md">安装与配置</a>　·　
   <a href="插件源码/README.md">使用手册</a>　·　
   <a href="示例工程">示例工程</a>　·　
   <a href="https://github.com/cptzs/vscode-stc-assistant/issues">反馈问题</a>
@@ -20,13 +21,13 @@
 
 ## 开始使用
 
-STC助手是独立维护的社区扩展，适用于 **Windows x64 和 VS Code 1.106+**。完整安装包支持离线开发，无需安装 Keil 或 STC-ISP。公开仓库提供源码和测试，STC 官方编译器、器件头文件和包含它们的 VSIX 需在本地准备。
+STC助手是为 STC8 和 STC32 开发者打造的社区扩展。支持 **Windows x64 · VS Code 1.106+**。开发板接上电脑之前，就能写代码、生成外设配置、检查语法和编译 HEX。
 
-| 你手中已有的文件 | 下一步 |
-| --- | --- |
-| 老师提供的完整 `.vsix` | 在 VS Code 按 `Ctrl+Shift+X`，点右上角 **… → 从 VSIX 安装**。重新加载窗口即可离线使用。 |
-| GitHub 上的源码 | 按[官方资源导入指南](BUILD.md)准备官方 ZIP 与三份头文件，也可从已有完整 VSIX 导入。 |
-| 已安装插件，编译器或头文件异常 | 按 `Ctrl+Shift+P` 打开 **STC助手：编译器管理** 或 **STC助手：修复离线头文件**。详见[安装与修复](BUILD.md#安装与修复)。 |
+1. **安装扩展**　[下载 STC-Assistant.vsix](https://github.com/cptzs/vscode-stc-assistant/releases/latest/download/STC-Assistant.vsix)。按 `Ctrl+Shift+X`，在扩展面板右上角选 **… → 从 VSIX 安装**，选择刚下载的文件。也可查看[版本说明和校验文件](https://github.com/cptzs/vscode-stc-assistant/releases/latest)。
+2. **检查本机**　按 `Ctrl+Shift+P`，运行 **STC助手：检查并部署官方资源**。首次打开受信任的 STC 工程时也会提示缺失项。检查本机无需联网。
+3. **补齐缺失项**　阅读并勾选使用确认，点击 **下载并部署**。资源页只列 **STC251-CLI** 和 **STC芯片头文件库** 两项。扩展从 STC 官方站点自动获取缺失内容，完成校验和试编译。已有资源会复用，全部就绪后可以断网开发。
+
+> **官方资源的使用范围**　通过此功能取得的资源仅供个人学习或兴趣开发，不用于商用发布。请尊重 STC 版权并遵守适用许可和开源协议。扩展本身与独立下载器的许可见[组件说明](THIRD_PARTY.md)。
 
 ### 第一次编译
 
@@ -36,7 +37,7 @@ STC助手是独立维护的社区扩展，适用于 **Windows x64 和 VS Code 1.
 
 ## 功能实览
 
-点击截图可查看大图。以下界面来自 STC助手 2.15.5 的 VS Code 开发窗口。
+点击截图可查看大图。以下四张图来自 2.15.5 的 VS Code 开发窗口。
 
 <table>
   <tr>
@@ -97,6 +98,6 @@ Set-Location -LiteralPath '.\vscode-stc-assistant'
 .\test.ps1
 ```
 
-[完整构建指南](BUILD.md)包含编译器与头文件来源、离线导入、校验、打包和故障排查。反馈问题时请附芯片型号、接口、插件版本和最小复现步骤，移除个人路径、设备序列号和无关工程内容。
+[安装与构建指南](BUILD.md)介绍资源部署、校验、故障排查和源码构建。反馈问题时请附芯片型号、接口、插件版本和最小复现步骤，移除个人路径、设备序列号和无关工程内容。
 
 插件自有代码、Link1D、示例与公开版 OLED 字模采用 [MIT](LICENSE)。独立的 [newisp 下载器](tools/newisp) 沿用 [GPL v3](tools/newisp/LICENSE)。各组件来源与许可范围见[第三方说明](THIRD_PARTY.md)。

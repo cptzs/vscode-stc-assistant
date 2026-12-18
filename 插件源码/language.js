@@ -315,7 +315,7 @@ function attach(context, tools, output, locate) {
     }
     for(const [dir,s] of sessions)if(!seen.has(dir)&&s.reported.length)void run(dir);
   }
-  intel.attach(context,selector,locate,snapshot,tips,cpp);
+  const refreshHeaders=intel.attach(context,selector,locate,snapshot,tips,cpp);
   context.subscriptions.push(diagnostics,mem,
     {dispose(){disposed=true;for(const s of sessions.values()){clearTimeout(s.timer);clearTimeout(s.preview);s.background?.abort();}}},
     workspace.onDidOpenTextDocument(doc=>track(doc,'open')),
@@ -397,7 +397,7 @@ function attach(context, tools, output, locate) {
       return found;
     }}));
   for(const doc of workspace.textDocuments)void track(doc,'open');
-  return {run,recheck,backend};
+  return {run,recheck,backend,resourcesChanged(){refreshHeaders();backend();recheck();}};
 }
 
 module.exports={attach,snapshot};

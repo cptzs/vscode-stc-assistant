@@ -1,8 +1,8 @@
 'use strict';
 const v=require('vscode'),fs=require('node:fs/promises'),path=require('node:path');
 const f=require('./flash'),{createTask}=require('./task');
-const titles={install:'编译器管理',update:'离线更新编译器',devices:'检测串口与 USB',provision:'初始化下载模式',inspectBoard:'读取硬件参数',linkDebug:'Link1D 源码调试',probeBoard:'Link1D 识别芯片',check:'语法与存储检查',build:'编译',buildLib:'生成静态库',flash:'编译并下载'};
-const finished={install:'编译器已就绪',update:'编译器已就绪',devices:'设备列表已更新',provision:'串口写入完成，请重新上电验证',inspectBoard:'硬件参数已读取',probeBoard:'芯片识别完成',check:'检查通过',build:'已生成 HEX',buildLib:'已生成静态库',flash:'下载完成'};
+const titles={deployResources:'部署官方资源',install:'编译器管理',update:'离线更新编译器',devices:'检测串口与 USB',provision:'初始化下载模式',inspectBoard:'读取硬件参数',linkDebug:'Link1D 源码调试',probeBoard:'Link1D 识别芯片',check:'语法与存储检查',build:'编译',buildLib:'生成静态库',flash:'编译并下载'};
+const finished={deployResources:'官方资源已就绪',install:'编译器已就绪',update:'编译器已就绪',devices:'设备列表已更新',provision:'串口写入完成，请重新上电验证',inspectBoard:'硬件参数已读取',probeBoard:'芯片识别完成',check:'检查通过',build:'已生成 HEX',buildLib:'已生成静态库',flash:'下载完成'};
 function display(ctx,out){
   const port=v.window.createStatusBarItem('stcAssistant.port',v.StatusBarAlignment.Right,95);
   const status=v.window.createStatusBarItem('stcAssistant.operation',v.StatusBarAlignment.Right,96);

@@ -8,7 +8,7 @@ const a='STC8A8K64D4',f=sample.target,b='STC32G144K246',k='STC32G12K128';
 for(const t of Object.keys(p.devices)){
  const c=g.profile(t);
  assert.equal(c.header,p.devices[t].header);
- const header=fs.readFileSync(path.join(__dirname,'..','offline','include',c.header),'utf8');
+ const header=process.argv.includes('--no-vendor')?null:fs.readFileSync(path.join(__dirname,'..','offline','include',c.header),'utf8');
  for(const id of c.timers){
    for(const clk of [1,12])for(const val of [200,500,1000])for(const hz of [11059200,24000000]){
      const out=timer(t,id,{clock:clk,value:val,unit:'us'},hz),r=out.calc;
@@ -16,7 +16,7 @@ for(const t of Object.keys(p.devices)){
      assert.equal(r.load+r.count,65536);assert.equal(r.clk,clk);assert.equal(r.p,1);assert.equal(r.times,1);
      assert.equal(r.ticks,r.times*r.count*r.p*clk);
      assert(Math.abs(val*hz/1e6-r.ticks)<=clk*0.500001);
-     if(!(c.is51&&id<=1))assert(header.includes(id===11?'T11PS':'TM'+id+'PS'));
+     if(header!==null&&!(c.is51&&id<=1))assert(header.includes(id===11?'T11PS':'TM'+id+'PS'));
    }
  }
  for(const port of c.ports.keys()){
@@ -26,7 +26,7 @@ for(const t of Object.keys(p.devices)){
        const code=gpio(t,pin(port,bit,mode)).code;
        for(const reg of [0,1]){
          const group=g.portName(port)+'M'+reg,set=mode&(1<<reg),val=(1<<bit)^(set?0:255);
-         assert(header.includes(group));assert(code.includes(group+(set?' |= ':' &= ')+'0x'+val.toString(16).toUpperCase().padStart(2,'0')+';'));
+         if(header!==null)assert(header.includes(group));assert(code.includes(group+(set?' |= ':' &= ')+'0x'+val.toString(16).toUpperCase().padStart(2,'0')+';'));
        }
      }
    }
