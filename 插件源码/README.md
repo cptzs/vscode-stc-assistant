@@ -1,8 +1,8 @@
-# STC助手 2.15.4
+# STC助手 2.15.5
 
-> 本页说明本地构建后的插件用法。从公开源码开始时，请先阅读 [构建指南](https://github.com/cptzs/vscode-stc-assistant/blob/main/BUILD.md)。
+> 本页说明本地构建后的插件用法。首次从源码构建，请先看[官方资源导入与构建指南](https://github.com/cptzs/vscode-stc-assistant/blob/main/BUILD.md)。
 
-在 Windows x64 的 VS Code 1.106 或更高版本中，打开扩展页右上角的「…」，选择「从 VSIX 安装」，选中 STC-Assistant-2.15.4.vsix。首次启动可离线部署编译器和头文件。保留 STC IDE v3 工程的导入与导出。
+在 Windows x64 的 VS Code 1.106 或更高版本中，打开扩展页右上角的「…」，选择「从 VSIX 安装」，选中 STC-Assistant-2.15.5.vsix。首次启动可离线部署编译器和头文件。保留 STC IDE v3 工程的导入与导出。
 
 代码生成使用 `stdint.h` 的定长整数类型。字节使用 `uint8_t`，16 位计数和重装值使用 `uint16_t`，需要扩宽的乘法先转成 `uint32_t`。`bit`、`sbit`、`xdata`、`code` 等芯片关键字保留。函数片段不插入头文件，粘贴到已有工程时请按页面提示在文件顶部引用对应头文件。模块头文件可独立引用。
 
@@ -259,7 +259,7 @@ STC32F12K54 和 STC32G12K128 使用 `STC32G.H`，STC32G144K246 使用 `STC32G144
 
 ## 第一次上课
 
-1. 安装 Windows x64 桌面版 VS Code 1.106 或更高版本。在扩展页右上角的「…」菜单中选择「从 VSIX 安装」，选中 STC-Assistant-2.15.4.vsix。升级后按提示重新加载窗口。扩展 ID 保持为 mcu-classroom.stc-classroom。
+1. 安装 Windows x64 桌面版 VS Code 1.106 或更高版本。在扩展页右上角的「…」菜单中选择「从 VSIX 安装」，选中 STC-Assistant-2.15.5.vsix。升级后按提示重新加载窗口。扩展 ID 保持为 mcu-classroom.stc-classroom。
 2. 用“文件 → 打开文件夹”打开 `示例工程` 下对应型号的文件夹。只信任自己认可的代码。也可以按 Ctrl+Shift+P 运行“STC助手：新建工程”，选择型号和一个空文件夹。
 3. 下列步骤以示例工程为例。点击左侧活动栏的 STC 芯片图标，展开“工具栏”。编译器显示“已就绪”后，打开 `src/main.c`，按 F7。右侧消息的详细日志会列出参与编译的源文件、库、各存储区用量和 `build\型号.hex` 的路径。按 Ctrl+Shift+M 查看错误。
 4. 请先核对开发板原理图。示例会将 P1.0 设为推挽输出，使用定时器 0 中断翻转电平。LED 引脚、引脚复用和实际时钟以实物为准。示例不设置主频，翻转周期随系统时钟变化。

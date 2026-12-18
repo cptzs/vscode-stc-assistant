@@ -22,10 +22,12 @@ $manifest = @"
       <Property Id="Microsoft.VisualStudio.Code.ExecutesCode" Value="true" />
     </Properties>
     <License>extension/LICENSE.txt</License>
+    <Icon>extension/icon.png</Icon>
   </Metadata>
   <Installation><InstallationTarget Id="Microsoft.VisualStudio.Code" /></Installation>
   <Dependencies />
   <Assets>
+    <Asset Type="Microsoft.VisualStudio.Services.Icons.Default" Path="extension/icon.png" Addressable="true" />
     <Asset Type="Microsoft.VisualStudio.Code.Manifest" Path="extension/package.json" Addressable="true" />
     <Asset Type="Microsoft.VisualStudio.Services.Content.Details" Path="extension/README.md" Addressable="true" />
     <Asset Type="Microsoft.VisualStudio.Services.Content.License" Path="extension/LICENSE.txt" Addressable="true" />
@@ -45,6 +47,7 @@ $types = @'
   <Default Extension="zip" ContentType="application/zip"/>
   <Default Extension="H" ContentType="text/plain"/>
   <Default Extension="cpp" ContentType="text/plain"/>
+  <Default Extension="png" ContentType="image/png"/>
   <Default Extension="svg" ContentType="image/svg+xml"/>
   <Default Extension="html" ContentType="text/html"/>
 </Types>
@@ -60,7 +63,7 @@ $zip = [IO.Compression.ZipFile]::Open($dest, [IO.Compression.ZipArchiveMode]::Cr
 try {
     Add-ArchiveText $zip 'extension.vsixmanifest' $manifest
     Add-ArchiveText $zip '[Content_Types].xml' $types
-    foreach ($file in 'package.json','extension.js','display.js','task.js','messages.js','memory.js','overview.js','quick.js','intelligence.js','semantic.js','semantic-provider.js','cpp.js','messages-panel.js','stc-messages.svg','ports.js','serial.js','baud-rates.js','serial-panel.js','serial-worker.js','generator.js','generator-host.js','generator-panel.js','generator-view.html','peripherals.js','peripheral-base.js','oled-font.json','module-zip.js','tree-actions.js','group-actions.js','download-report.js','isp-state.js','system-ports.js','offline.js','link.js','swd.js','layout.js','debug.js','source-map.js','watch.js','export-map.cjs','Link1D.exe','Link1D.cpp','workflow.js','settings.js','settings-panel.js','flash.js','hardware.js','chips.json','formats.js','runtime.js','standard.js','download.schema.json','newisp.exe','newisp-source.zip','newisp-LICENSE.txt','compiler.js','toolchain.js','distribution.js','project.js','templates.js','management.js','management-panel.js','project-items.js','navigation.js','toolbar.js','toolbar-panel.js','stc-board.svg','language.js','language.json','stc.schema.json','stc.tmLanguage.json','README.md','LICENSE') {
+    foreach ($file in 'package.json','icon.png','extension.js','display.js','task.js','messages.js','memory.js','overview.js','quick.js','intelligence.js','semantic.js','semantic-provider.js','cpp.js','messages-panel.js','stc-messages.svg','ports.js','serial.js','baud-rates.js','serial-panel.js','serial-worker.js','generator.js','generator-host.js','generator-panel.js','generator-view.html','peripherals.js','peripheral-base.js','oled-font.json','module-zip.js','tree-actions.js','group-actions.js','download-report.js','isp-state.js','system-ports.js','offline.js','link.js','swd.js','layout.js','debug.js','source-map.js','watch.js','export-map.cjs','Link1D.exe','Link1D.cpp','workflow.js','settings.js','settings-panel.js','flash.js','hardware.js','chips.json','formats.js','runtime.js','standard.js','download.schema.json','newisp.exe','newisp-source.zip','newisp-LICENSE.txt','compiler.js','toolchain.js','distribution.js','project.js','templates.js','management.js','management-panel.js','project-items.js','navigation.js','toolbar.js','toolbar-panel.js','stc-board.svg','language.js','language.json','stc.schema.json','stc.tmLanguage.json','README.md','LICENSE') {
         $to = if ($file -eq 'LICENSE') { 'LICENSE.txt' } else { $file }
         [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, (Join-Path $PSScriptRoot $file), "extension/$to") | Out-Null
     }

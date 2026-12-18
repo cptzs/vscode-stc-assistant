@@ -2,7 +2,8 @@
   "name": "stc-classroom",
   "displayName": "STC助手",
   "description": "面向 STC8、STC32 的离线教学开发环境，支持分组及批量文件管理、串口助手、软件延时、GPIO、定时器、ADC、PWM、串口和 SPI的片段与模块生成、STC 官方编译器、内存概览、语义高亮、实时诊断、下载与源码调试。",
-  "version": "2.15.4",
+  "version": "2.15.5",
+  "icon": "icon.png",
   "publisher": "mcu-classroom",
   "license": "MIT",
   "engines": {

@@ -70,6 +70,8 @@ async function activate(ctx){
     clearTimeout(rescanTimer);
     rescanTimer=setTimeout(()=>scan().catch(e=>output.appendLine(e.message)),300);
   }
+  // First launch may be in Restricted Mode. Resume the normal project scan only after trust is granted.
+  ctx.subscriptions.push(workspace.onDidGrantWorkspaceTrust(update));
   const downloadWatcher=workspace.createFileSystemWatcher('**/stc.download.json');
   const outputs=workspace.createFileSystemWatcher('**/build/{*.hex,*.lib,stc.debug.json}');
   ctx.subscriptions.push(outputs,outputs.onDidCreate(files),outputs.onDidDelete(files));

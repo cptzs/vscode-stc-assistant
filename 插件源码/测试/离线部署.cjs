@@ -4,6 +4,12 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const dist=require('../distribution'),local=require('../offline');
 const pkg=require('../package.json');
 async function main(){
+  assert.equal(pkg.icon,'icon.png');
+  const icon=fs.readFileSync(path.join(__dirname,'..',pkg.icon));
+  assert.equal(icon.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+  assert.equal(icon.readUInt32BE(16),256);
+  assert.equal(icon.readUInt32BE(20),256);
+  assert.equal(icon[25],6); // RGBA
   const read=f=>fs.readFileSync(path.join(local.root,f));
   const bytes=read(dist.nameFor(dist.pinned.version));
   const {entry}=dist.readArchive(bytes,dist.pinned.version);
