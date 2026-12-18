@@ -119,7 +119,7 @@ async function activate(ctx){
   register('downloadSummary',()=>require('./download-report').show(ctx),false);
   register('serialMonitor',()=>serial.open(),false);
   const resync=()=>{refresh();support.recheck();};
-  const projectManager=manager.attach(ctx,()=>dirs,ui,output,resync,toolbar.select);
+  const projectManager=manager.attach(ctx,()=>dirs,ui,output,resync,toolbar.select,()=>tools.status.current);
   const dnd=require('./group-actions').attach(ctx,projectManager);
   files=require('./navigation').tree(ctx,()=>dirs,toolbar.select,dnd);
   require('./tree-actions').attach(ctx,()=>dirs,{busy:()=>ui.busy()||projectManager.busy()},output,resync);

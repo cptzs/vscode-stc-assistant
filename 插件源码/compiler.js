@@ -117,12 +117,12 @@ async function build(snap,cache,entry,log,write=false,libraryNames=null,step=()=
   let raw;
   try{
     step((isLib?'正在建库 ':'正在编译和链接 ')+t);
-    raw=await execute(entry,folder,folder,args,isLib,trace,step.signal,auto);
+    raw=await execute(entry,folder,folder,args,isLib,trace,step.signal,auto,cfg.acceleration);
     step(isLib?'检查库格式':'校验 HEX 和存储占用');
     checkGlobals(raw,snap);
     const data=await fs.readFile(path.join(folder,resultName));
     const note=cfg.chip.compatible?'兼容编译  '+t+'  使用官方 CLI 的 '+target+' 代码生成配置。目标板仍为 '+t+'，edata 限 4096 B，检查 54 KiB Flash 和 4 KiB xdata。\n':'';
-    const shown=note+remap(raw,snap);
+    let shown=note+remap(raw,snap);
     let result,info,infoError;
     if(isLib){
       if(JSON.parse(data.toString('utf8')).magic!=='WC251LIB')throw Error('库产物格式错误。');
@@ -134,7 +134,9 @@ async function build(snap,cache,entry,log,write=false,libraryNames=null,step=()=
         try{info=await require('./source-map').readInfo(folder,trace,data.toString('utf8'));}
         catch(e){infoError=e;}
       }
-      result={target:t,bytes:checkHex(data.toString('utf8')),memory:report(cfg,raw),hexDigest:require('./distribution').sha(data),transcript:shown};
+      const summary=trace?require('./acceleration').describe(cfg.acceleration,info?.acceleration):'当前 CLI 未适配硬件加速选项，使用编译器默认设置。';
+      shown+='\n'+summary+'\n';
+      result={target:t,acceleration:info?.acceleration,accelerationText:summary,bytes:checkHex(data.toString('utf8')),memory:report(cfg,raw),hexDigest:require('./distribution').sha(data),transcript:shown};
       require('./memory').enrich(t,result.memory,info?.resources);
     }
     log(shown);

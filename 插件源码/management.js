@@ -136,7 +136,11 @@ async function apply(root,m,ready,pick=pickFiles){
     result.note='已加入 '+files.length+' 个文件'+(created.length&&a==='add'?'，其中复制 '+created.length+' 个':'')+'。';
     if(files.some(f=>/\.lib$/i.test(f)))result.note+='请从工程移除与库重复实现的 C 源文件，保留配套头文件。';
   };
-  if(a==='renameProject'){
+  if(a==='acceleration'){
+    require('./acceleration').update(raw,m.key,m.enabled);
+    result.view=['acceleration'];
+    result.note='已保存硬件加速设置，下次编译生效。';
+  }else if(a==='renameProject'){
     raw.name=p.label(name);
     result.note='已更新工程名称，磁盘路径保持不变。';
   }else if(['newGroup','renameGroup','dropGroup','sortGroup','sortFile'].includes(a)){
@@ -249,7 +253,7 @@ async function apply(root,m,ready,pick=pickFiles){
   }
   return result;
 }
-function attach(ctx,dirs,ui,out,refresh,select){
+function attach(ctx,dirs,ui,out,refresh,select,current=()=>null){
   const panels=new Map();
   let writing=false;
   // Tree actions and the manager share the same admission checks, file
@@ -289,6 +293,8 @@ function attach(ctx,dirs,ui,out,refresh,select){
         if(!active())throw Error('此工程未在当前可信工作区中打开。');
         await guard(root,configFile);
         const data=items.model(root,await read(root));
+        const entry=current();
+        if(entry&&entry.project!==require('./distribution').pinned.project)data.unsupportedCLI=entry.version;
         if(closed||epoch!==request)return;
         win.title='工程管理 · '+data.name;
         if(focus?.group)result.view=['group',focus.group];

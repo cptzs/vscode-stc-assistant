@@ -71,13 +71,14 @@ async function verified(entry,withLibrary=false) {
     return !withLibrary || !!entry.library && sha(await fs.readFile(path.join(entry.dir,'build_lib.mjs')))===entry.library;
   } catch { return false; }
 }
-async function execute(entry,folder,out,args,library=false,trace,signal,withMap=true) {
+async function execute(entry,folder,out,args,library=false,trace,signal,withMap=true,acceleration) {
   if(!await verified(entry,library))throw Error('工具文件缺失或校验不符，请运行“STC助手：编译器管理”修复。');
   const script=path.join(entry.dir,library?'build_lib.mjs':'build_project.mjs');
   const preload=path.join(__dirname,'export-map.cjs');
-  const options=['--permission','--allow-fs-read='+entry.dir,'--allow-fs-read='+folder,'--allow-fs-write='+out,...(trace?['--allow-fs-read='+preload,'--require',preload]:[]),script,...args];
+  const arithmetic=trace&&acceleration&&!library?['arithmetic.cjs','mdu16.cjs','acceleration.js'].map(f=>'--allow-fs-read='+path.join(__dirname,f)):[];
+  const options=['--permission','--allow-fs-read='+entry.dir,'--allow-fs-read='+folder,'--allow-fs-write='+out,...arithmetic,...(trace?['--allow-fs-read='+preload,'--require',preload]:[]),script,...args];
   const opts={cwd:folder,windowsHide:true,timeout:60000,maxBuffer:3*1024*1024,
-    env:{...(trace?{STC_MAP_BUILD:trace,STC_MAP_DETAILS:withMap?'1':'0'}:{}),ELECTRON_RUN_AS_NODE:'1',NODE_OPTIONS:'',NODE_PATH:'',SystemRoot:process.env.SystemRoot||'C:\\Windows',
+    env:{...(arithmetic.length?{STC_ARITHMETIC:JSON.stringify(acceleration)}:{}),...(trace?{STC_MAP_BUILD:trace,STC_MAP_DETAILS:withMap?'1':'0'}:{}),ELECTRON_RUN_AS_NODE:'1',NODE_OPTIONS:'',NODE_PATH:'',SystemRoot:process.env.SystemRoot||'C:\\Windows',
       windir:process.env.windir||'C:\\Windows',TEMP:process.env.TEMP||'',TMP:process.env.TMP||''}};
   try{
     signal?.throwIfAborted();

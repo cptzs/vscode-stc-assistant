@@ -8,6 +8,7 @@ function model(root,cfg){
   const files=[...cfg.sources,...cfg.headers,...cfg.libraries];
   const active=new Map(files.map(f=>[p.key(f),f])),groups=cfg.raw.groups||[];
   return {name:cfg.raw.name||path.basename(root),target:cfg.target,root,
+    acceleration:require('./acceleration').resolve(cfg.target,cfg.raw.acceleration),
     groups:groups.map(g=>({name:g.name,files:g.files.map(f=>active.get(p.key(p.safe(f)))).filter(Boolean)})),
     files,folders:['.',...cfg.directories],inactive:cfg.all.filter(f=>!active.has(p.key(f))),
     excluded:cfg.raw.exclude||[],includes:cfg.includePaths,missing:cfg.missing,

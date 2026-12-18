@@ -9,6 +9,29 @@
     "$schema": {
       "type": "string"
     },
+    "acceleration": {
+      "type": "object",
+      "description": "按芯片启用硬件运算。未填写时启用所有支持项。",
+      "additionalProperties": false,
+      "properties": {
+        "integer": {
+          "type": "boolean",
+          "description": "整数乘法、除法和取余"
+        },
+        "float": {
+          "type": "boolean",
+          "description": "单精度浮点四则运算"
+        },
+        "trig": {
+          "type": "boolean",
+          "description": "正弦、余弦、正切和反正切"
+        },
+        "sqrt": {
+          "type": "boolean",
+          "description": "单精度平方根"
+        }
+      }
+    },
     "target": {
       "type": "string",
       "enum": [

@@ -37,6 +37,8 @@
 
 `stdint.h` 和 `stdbool.h` 的兼容定义随插件安装。`string.h` 和 STC32 的 `math.h` 由编辑器提供补全，实际函数由官方 CLI 提供。常规 32 位整数乘、除、取余无需另外下载运算库。[查看各项来源和硬件加速库的区别](THIRD_PARTY.md#标准头文件与运算支持)。
 
+**工程管理 → 硬件加速** 会按型号启用支持的运算。打开[运算示例](运算示例)中对应芯片的目录，按 F7 查看生成的硬件指令。可关闭单项后重新编译对照。详见[硬件加速说明](插件源码/README.md#硬件加速)。
+
 ## 验证安装
 
 1. 在左侧 **新建工程** 中选择芯片和空文件夹，也可以打开[示例工程](示例工程)下某一型号的目录。确认工程来源可信后再授予工作区信任。
@@ -71,6 +73,12 @@ Set-Location -LiteralPath '.\vscode-stc-assistant'
 
 生成文件位于 `.build\stc-<版本>-<编号>\STC-Assistant-<版本>.vsix`。构建公开版无需提供 STC 资源。若本机已有经过授权的编译器与头文件，可用 `.\build.ps1 -Assets 'D:\STC-Assets' -Test` 额外运行实际编译回归。完整测试目录可通过 [本地导入脚本](tools/import-assets.ps1) 从已有资源整理，厂商资源仍不会打进公开包。
 
+如已部署 CLI 0.93，也可单独测试四个型号的加速选项。将下面的路径换成包含官方 `build_project.mjs` 的已部署目录。测试先校验摘要，再在临时目录编译并核对 HEX、开关组合和源码映射，全程无需连接设备。
+
+```powershell
+node '.\插件源码\测试\硬件加速.cjs' 'D:\STC-Assets\CLI-0.93'
+```
+
 ## 版本发布
 
-推送与 `插件源码\package.json` 版本一致的正式标签（如 `v2.16.0`）后，[GitHub Actions](.github/workflows/release.yml) 会在 Windows 上构建插件，运行测试，检查包内清单并生成 SHA-256 校验文件。发布附件使用固定文件名，首页的下载链接指向最新正式版。
+推送与 `插件源码\package.json` 版本一致的正式标签（如 `v2.17.0`）后，[GitHub Actions](.github/workflows/release.yml) 会在 Windows 上构建插件，运行测试，检查包内清单并生成 SHA-256 校验文件。发布附件使用固定文件名，首页的下载链接指向最新正式版。

@@ -66,7 +66,7 @@ async function config(dir,{allowEmpty=false,inventory=false}={}) {
   try {raw=JSON.parse((await fs.readFile(path.join(dir,'stc.json'),'utf8')).replace(/^\uFEFF/,''));}
   catch(e){throw Error('无法读取 stc.json。'+e.message);}
   if(!raw || !Object.hasOwn(devices,raw.target))throw Error('stc.json 的 target 需为 '+Object.keys(devices).join('、'));
-  for(const k of Object.keys(raw))if(!['target','name','groups','sources','includePaths','exclude','libraries','warnAtBytes','$schema','layout','ide'].includes(k))
+  for(const k of Object.keys(raw))if(!['target','name','groups','acceleration','sources','includePaths','exclude','libraries','warnAtBytes','$schema','layout','ide'].includes(k))
     throw Error('stc.json 不支持参数 '+k+'，请检查拼写。');
   validateGroups(raw);
   const missing=[];
@@ -76,6 +76,7 @@ async function config(dir,{allowEmpty=false,inventory=false}={}) {
     return value.map(s=>safe(s,globs));
   };
   const target=raw.target,chip=devices[target],warnAt=raw.warnAtBytes??{};
+  const acceleration=require('./acceleration').settings(target,raw.acceleration);
   if(raw.layout&&!['classroom','ide','aicube'].includes(raw.layout))throw Error('stc.json 工程架构无效。');
   if(raw.ide&&(!Number.isInteger(raw.ide.eepromSize)||raw.ide.eepromSize<0||raw.ide.eepromSize>chip.rom||
      typeof raw.ide.name!=='string'||!['gb2312','utf8','utf-8'].includes(raw.ide.stringEncoding)))throw Error('stc.json 中的 ide 参数无效。');
@@ -127,7 +128,7 @@ async function config(dir,{allowEmpty=false,inventory=false}={}) {
     return found;
   }).filter(Boolean);
   if(new Set(libraries.map(key)).size!==libraries.length)throw Error('stc.json 中的库重复。');
-  return {...(inventory?{all,missing}:{}),directories:[...dirs.values()].filter(d=>d!=='.'),target,chip,sources:[...sources],headers:all.filter(s=>/\.h$/i.test(s)),includePaths,libraries,warnAt,raw};
+  return {...(inventory?{all,missing}:{}),directories:[...dirs.values()].filter(d=>d!=='.'),target,chip,acceleration,sources:[...sources],headers:all.filter(s=>/\.h$/i.test(s)),includePaths,libraries,warnAt,raw};
 }
 function lookup(cfg,from,name,quoted=true){
   const paths=quoted?[posix.dirname(from),...cfg.includePaths,'.']:[...cfg.includePaths,'.'];

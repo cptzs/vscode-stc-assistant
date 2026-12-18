@@ -18,7 +18,7 @@ try {
         }
     }
     foreach ($required in 'package.json','README.md','LICENSE.txt','icon.png','offline/include-manifest.json','offline/stdlib-manifest.json',
-        'resources.js','stc-source.js','resource-panel.js','newisp.exe','Link1D.exe','newisp-source.zip','newisp-LICENSE.txt') {
+        'resources.js','stc-source.js','resource-panel.js','export-map.cjs','acceleration.js','arithmetic.cjs','mdu16.cjs','newisp.exe','Link1D.exe','newisp-source.zip','newisp-LICENSE.txt') {
         if ($z.GetEntry("extension/$required").Length -lt 1) { throw "Missing release entry  $required" }
     }
     function Read-Entry([string]$Name) {

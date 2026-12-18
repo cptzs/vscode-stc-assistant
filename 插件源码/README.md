@@ -1,6 +1,6 @@
 # STC Assistant for VS Code
 
-**STC助手 2.16.0** · 为 STC8 和 STC32 个人开发提供工程管理、代码生成、编译下载、源码调试和串口收发。
+**STC助手 2.17.0** · 为 STC8 和 STC32 个人开发提供工程管理、代码生成、编译下载、源码调试和串口收发。
 
 [下载最新版 VSIX](https://github.com/cptzs/vscode-stc-assistant/releases/latest/download/STC-Assistant.vsix) · [安装指南](https://github.com/cptzs/vscode-stc-assistant/blob/main/BUILD.md) · [示例工程](https://github.com/cptzs/vscode-stc-assistant/tree/main/示例工程)
 
@@ -150,13 +150,38 @@ STC32F12K54 和 STC32G12K128 使用 `STC32G.H`，STC32G144K246 使用 `STC32G144
 | STC8 | 支持 `reg51.h`，`math.h` 只引入整数工具。需要平方根和三角函数时用 `stc_fixed.h`。CLI 0.93 的 8 位后端没有浮点运算和动态堆 |
 | 三款 STC32 | `math.h` 使用原生浮点函数，含 sqrt、sin、cos 等。另有 `float.h` 的单精度常量和 `absacc.h` |
 
-`stdint.h` 和 `stdbool.h` 使用插件自带的兼容子集。`string.h` 和 STC32 的 `math.h` 在扩展中只有编辑器声明，实际编译使用 STC251-CLI 的内置实现。STC32 的普通浮点运算与 32 位整数运算无需外加 `.lib`。扩展没有自动链接独立的 MDU32、TFPU 或 DSP32 硬件库。详见[来源与适用范围](https://github.com/cptzs/vscode-stc-assistant/blob/main/THIRD_PARTY.md#标准头文件与运算支持)。
+`stdint.h` 和 `stdbool.h` 使用插件自带的兼容子集。`string.h` 和 STC32 的 `math.h` 在扩展中只有编辑器声明，实际编译使用 STC251-CLI 的内置实现。STC32 的普通浮点运算与 32 位整数运算无需外加 `.lib`。扩展在工程编译时按芯片选用硬件指令，无需另外链接厂商硬件库。详见[来源与适用范围](https://github.com/cptzs/vscode-stc-assistant/blob/main/THIRD_PARTY.md#标准头文件与运算支持)。
 
 可以打开[运算示例](https://github.com/cptzs/vscode-stc-assistant/tree/main/运算示例)下对应芯片的文件夹，按 F7 编译。若希望 `printf` 从串口输出，请按自己的板卡初始化串口并实现 `putchar` 回调。STC8 后端使用 `sprintf` 时也应提供 `putchar`。
 
 - 头文件按用途分成编辑器声明和参与构建的兼容子集。实际代码由 STC251-CLI 0.93 的库和插件的兼容源码提供。离线文件位于插件目录 `offline/stdlib`，其中标有 **Editor declarations only** 的文件仅供补全和跳转，切勿手动复制到工程中代替编译器库。包内的新增声明和源码由本插件提供，没有复制本机 Keil 的 C51/C251 头文件或二进制库。
 - 部分桌面 C 功能、Keil 专用接口及非局部跳转不在当前实现范围。文件流、任意格式化参数或某个未列出的函数能否使用，以实际目标编译和链接为准。宏 `assert` 失败时程序停在循环中，定义 NDEBUG 可关闭。兼容的 `errno` 可由程序读写，原生库不保证自动设置该值。
 - 如果看到 C/C++ 1696，请确认在 VS Code 打开的是含 stc.json 的文件夹，并查看项目已选择的配置提供程序。芯片头提供寄存器定义，其他模块的函数和全局变量需要在使用处包含对应的模块头文件。
+
+## 硬件加速
+
+打开 **工程管理 → 硬件加速**。窄窗口可以在顶部的范围下拉框选择 **硬件加速**。整数、单精度浮点四则、三角函数、平方根各有一个开关。支持项默认勾选，其余置灰。修改会保存到当前工程的 `stc.json`，下次检查或编译生效。点击 **恢复默认** 可恢复按芯片选择。
+
+| 型号 | 整数 | 单精度四则 | 三角函数 | 平方根 |
+| --- | --- | --- | --- | --- |
+| STC8A8K64D4 | MDU16 | — | — | — |
+| STC32F12K54 | MDU32 | TFPU | TFPU | TFPU |
+| STC32G12K128 | MDU32 | — | — | — |
+| STC32G144K246 | DSP32 | TFPU | TFPU | TFPU |
+
+### 写法和检查
+
+- 用 `stdint.h` 声明宽度。对 `uint32_t` 或 `int32_t` 直接用 `*`、`/`、`%`。两个 `uint16_t` 相乘要保留完整结果时，写 `product = (uint32_t)x * y;`，在相乘前提升操作数。除法和取余请先判断除数非零。
+- 对 `float` 直接用 `+`、`-`、`*`、`/`。引用 `<math.h>` 后可直接写 `sin(x)`、`cos(x)`、`tan(x)`、`atan(x)` 和 `sqrt(x)`。角度按弧度计算。`atan2`、`asin`、`acos` 等保留库实现，内部基础运算可能启用硬件。
+- 按 **F7** 查看编译消息。比如 **MDU32 × 3 · TFPU 三角 × 1** 表示最终汇编里有 3 条整数触发指令和 1 条三角触发指令。计数包含链接进来的库代码。运行时调用次数取决于程序路径。常量折叠、移位优化、未使用的函数等可能让计数为零。
+- 可在 `stc.json` 中写入 `"acceleration": { "integer": true, "float": true, "trig": false, "sqrt": true }`。未填写的字段按芯片默认值处理，不支持的字段即使设为 true 也不会生成对应加速指令。
+
+### 使用边界
+
+- STC8 用 MDU16 做 16 位乘除、取余和扩宽乘法。普通变量也支持 `*=`、`/=` 和 `%=`。32 位乘法分解为低字乘积和交叉项，保留低 32 位。除数绝对值超过 65535 或等待硬件超时会使用软件计算。每次访问都会短暂关闭中断并恢复 IE、P_SW2 和 DPTR。自行使用 MDU16、对中断延迟敏感或对 ROM 占用有严格限制时，可关闭整数加速进行对照。
+- G144 的 DSP32 路径按复位默认寄存器组工作。程序若自行修改 DPUCFG 的 CDRS，请保留默认值 5 或关闭整数加速。F12K54 和 G12K128 共用编译目标，扩展按实际工程型号区分 TFPU。
+- 浮点使用单精度。请在目标板上验证舍入、特殊值、三角函数接近奇点的误差和运行时间。STC8 可继续用 `stc_fixed.h`，G12K128 的浮点函数沿用软件实现。
+- 开关作用于扩展使用官方 CLI 0.93 的工程检查、编译、下载前编译和调试前编译。扩展在独立编译进程内适配已核对摘要的版本，磁盘上的编译器与 C 源文件保持原样。单独建库、导出到网页 IDE 或使用未适配的 CLI 时，使用相应工具自身的设置。示例见[运算示例](https://github.com/cptzs/vscode-stc-assistant/tree/main/运算示例)。
 
 ## 右侧快捷下载
 

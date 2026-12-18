@@ -7,6 +7,7 @@ const wanted=pathToFileURL(process.argv[1]).href;
 const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
 const warn=e=>console.warn('[STC助手] 调试信息未导出 '+e.message);
 const token=process.env.STC_MAP_BUILD;
+const math=process.env.STC_ARITHMETIC?require('./arithmetic.cjs').adapter(JSON.parse(process.env.STC_ARITHMETIC)):null;
 const withMap=process.env.STC_MAP_DETAILS!=='0';
 // In the explicit DATA model the allocator starts parameter blocks at 80H
 // even if many global slots below 80H are free. Track the final link only.
@@ -49,7 +50,7 @@ function emit(result){
  try{
    if(!result.success||!result.hex)return;
    const rows=withMap&&Array.isArray(result.asmLines)?result.asmLines.map(i=>[i.addrPhys,i.bytes,i.srcFile,i.srcLine,String(i.text||'').trim().split(/\s+/)[0]]):undefined;
-   const data=JSON.stringify({token,hex:hash(result.hex.replace(/\r\n/g,'\n').trim().toUpperCase()),resources:resources(result),rows,globals:rows?(result.debugSymbols?.globals||[]):undefined});
+   const data=JSON.stringify({token,hex:hash(result.hex.replace(/\r\n/g,'\n').trim().toUpperCase()),resources:resources(result),acceleration:math?.report(result),rows,globals:rows?(result.debugSymbols?.globals||[]):undefined});
    if(Buffer.byteLength(data)>32*1024*1024)throw Error('调试信息过大。');
    const file='stc-compile-info.json';
    if(fs.existsSync(file)){const st=fs.lstatSync(file);if(!st.isFile()||st.nlink!==1)throw Error('缓存文件类型异常。');}
@@ -65,7 +66,7 @@ if(typeof registerHooks==='function'&&/^[0-9a-f]{32}$/.test(token)){
    if(hash(bytes)!=='cdfa68d6e9460c1d84f96ac6d11e1850825a7a87cbf7ef565acf6b64732e539c')return r;
    const source=bytes.toString('utf8'),write='mL(u,c.hex??"")',symbols='debugSymbols:aQ(n,i)';
    if(source.split(write).length!==2||source.split(symbols).length!==2)return r;
-   return {...r,source:source.replace(symbols,'debugSymbols:globalThis.__stcExportBits(aQ(n,i),n,mi)')
+   return {...r,source:(math?math.attach(source):source).replace(symbols,'debugSymbols:globalThis.__stcExportBits(aQ(n,i),n,mi)')
      .replace(write,write+',globalThis.__stcExportCode(c)')};
  }});
 }

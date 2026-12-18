@@ -94,6 +94,7 @@ if ($Test) {
     Invoke-Checked node.exe $generatorArgs
 }
 if ($Test -and $Assets) {
+    Invoke-Checked node.exe @(($stage+'\测试\硬件加速.cjs'),'--bundled')
     foreach ($suite in '离线标准库','空白工程','源码调试','SPI与ADC生成编译','实时诊断','语义高亮') {
         Invoke-Checked node.exe @(($stage+'\测试\'+$suite+'.cjs'))
     }

@@ -129,7 +129,8 @@ function display(ctx,out){
       step.check();
       if(!result)finish('stopped',title+'已取消');
       else finish('success',(action==='build'&&result.target==='STC32F12K54'?'兼容编译 · 已生成 HEX':finished[action]||title+'完成')+
-        (Number.isInteger(result.bytes)?'  '+result.bytes+' B':''));
+        (Number.isInteger(result.bytes)?'  '+result.bytes+' B':'')+
+        (action==='build'&&result.accelerationText&&(!result.acceleration||Object.values(result.acceleration).some(n=>n>0))?' · '+result.accelerationText:''));
       return result;
     }catch(e){
       if(e.code==='STC_STOP'){

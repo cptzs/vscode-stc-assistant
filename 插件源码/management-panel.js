@@ -57,6 +57,15 @@ article{min-width:0;min-height:0;display:flex;flex-direction:column}
 .thead .op,.file .op{width:28px;flex:none}
 .file:not(:hover):not(:focus-within):not(.on) .op{opacity:0}
 .rule{padding-block:7px;flex-wrap:wrap}.rule .grow{overflow-wrap:anywhere;min-width:80px}.rule .tag{font-variant-numeric:tabular-nums}
+.math{padding:0 16px}
+.math label{display:flex;align-items:center;padding:15px 0;gap:4px;cursor:pointer;border-bottom:1px solid var(--line)}
+.math label:hover{background:var(--hover)}
+.math .muted,.math .muted input{color:var(--vscode-disabledForeground,var(--soft));cursor:default}
+.math .muted .small{color:inherit}
+.math .muted:hover{background:none}
+.math .tag{align-self:flex-start;margin-left:6px}
+.math .desc{display:block;margin-top:3px}
+.math p{margin:14px 0;line-height:1.65}
 .empty{text-align:center;margin:36px 12px;color:var(--soft);overflow-wrap:anywhere}
 #bottom{padding:10px 14px;min-height:52px}#selection{margin-left:auto;justify-content:flex-end}
 #message{min-height:26px;padding:8px 0 0;overflow-wrap:anywhere}#message.bad,.danger{color:var(--error)}
@@ -105,6 +114,7 @@ function client(){
     link:'M10 14a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-2 2 M14 10a4 4 0 0 0-6 0l-4 4a4 4 0 0 0 6 6l2-2',
     offline:'M6 5H3v15h18V5h-3 M12 3v12 M7 10l5 5 5-5',
     warn:'M12 3 2 20h20z M12 9v5 M12 17v.2',export:'M4 11v9h16v-9 M12 15V3 M7 8l5-5 5 5',
+    chip:'M5 5h14v14H5z M9 9h6v6H9z M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3',
     toolbox:'M3 7h18v13H3z M9 7V4h6v3 M3 12h18 M12 11v3'
   };
   function icon(k){
@@ -247,6 +257,30 @@ function client(){
       button('selection','移除','remove',remove,'','从工程移除，保留磁盘文件');
     }
   }
+  function renderAcceleration(){
+    files=[];sel.clear();clear('selection','choice','extras');
+    const rows=data.acceleration,box=el('div','math'),blocked=!!data.unsupportedCLI;
+    $('counter').textContent=blocked?'编译器未适配':rows.filter(x=>x.enabled).length+' / '+rows.filter(x=>x.supported).length+' 项已启用';
+    $('hint').textContent=blocked?'请在编译器管理中选择 CLI 0.93。':'按工程自动保存，下次编译生效。';
+    button('extras','恢复默认','restore',()=>post('acceleration',{key:'defaults'}),'ghost','启用芯片支持的所有运算',blocked||rows.every(x=>x.enabled===x.supported));
+    if(blocked)box.append(el('p','small','当前 CLI '+data.unsupportedCLI+' 使用编译器默认设置。'));
+    for(const item of rows){
+      const available=item.supported&&!blocked;
+      const row=el('label',available?'':'muted'),text=el('span','grow');
+      const input=el('input');input.type='checkbox';input.checked=available&&item.enabled;input.disabled=!available;
+      input.setAttribute('aria-label',item.label);
+      input.onchange=()=>post('acceleration',{key:item.key,enabled:input.checked});
+      text.append(el('strong','',item.label),el('span','desc small',item.detail));
+      row.append(input,text,el('span',available?'tag':'small',item.supported?item.unit:'不支持'));
+      box.append(row);
+    }
+    const small=rows[0].unit==='MDU16';
+    box.append(el('p','small','使用官方 CLI 0.93 编译工程时自动生效，无需改写 C 代码。编译消息显示实际生成的指令。'));
+    if(rows[0].unit==='DSP32')box.append(el('p','small','DSP32 使用默认寄存器组。若程序自行修改 DPUCFG 的 CDRS，请保留默认值 5 或关闭整数加速。'));
+    if(small)box.append(el('p','small','MDU16 运算期间会短暂关闭中断。若程序自行操作 MDU16 或对中断延迟敏感，请取消勾选。'));
+    else if(rows[1].supported)box.append(el('p','small','浮点运算的舍入和特殊值可能与软件库有差异。需要对照时，可单独关闭对应选项。'));
+    $('rows').replaceChildren(box);
+  }
   function renderFiles(){
     const a=type(),g=inGroup(),isRule=['includes','missing'].includes(a),canEdit=!['excluded','inactive'].includes(a);
     const raw=a==='includes'?data.includes:a==='missing'?data.missing:a==='inactive'?data.inactive:a==='excluded'?data.excluded:
@@ -345,6 +379,7 @@ function client(){
       }
     };
     link('shortcuts','全部文件','file',['all'],data.files.length);
+    link('shortcuts','硬件加速','chip',['acceleration']);
     link('shortcuts','未加入','offline',['inactive'],data.inactive.length);
     link('shortcuts','已排除','restore',['excluded'],data.excluded.length);
     link('shortcuts','头文件路径','link',['includes'],data.includes.length);
@@ -354,13 +389,17 @@ function client(){
     for(const d of data.folders)link('dirs',folderName(d),'folder',['folder',d]);
     if(!title)return choose(['all']);
     $('title').textContent=title;$('title').title=title;
+    const math=type()==='acceleration';
+    $('bar').hidden=math;$('miniActions').hidden=math;
+    $('rows').setAttribute('aria-label',math?'硬件加速设置':'文件列表');
+    if(math)return renderAcceleration();
     listActions();renderFiles();
   }
   $('titleIcon').append(icon('project'));
   $('scope').onchange=()=>choose(JSON.parse($('scope').value));
   $('search').oninput=()=>{last='';renderFiles();};
   document.addEventListener('keydown',e=>{
-    if(e.isComposing||busy||!data||$('dialog').open||e.target.closest('select,input:not([type=checkbox]),textarea'))return;
+    if(type()==='acceleration'||e.isComposing||busy||!data||$('dialog').open||e.target.closest('select,input:not([type=checkbox]),textarea'))return;
     if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='a'&&!['missing','includes'].includes(type())){
       e.preventDefault();sel=new Set(files);sync();return;
     }
@@ -372,7 +411,7 @@ function client(){
   });
   window.addEventListener('message',e=>{
     const m=e.data;if(m?.type!=='state')return;
-    if(m.passive&&(busy||m.data?.stamp===data?.stamp))return;
+    if(m.passive&&(busy||(m.data?.stamp===data?.stamp&&m.data?.unsupportedCLI===data?.unsupportedCLI)))return;
     if($('dialog').open&&m.data?.stamp!==data?.stamp)$('dialog').close();
     busy=false;$('actions').inert=false;$('editName').inert=false;
     data=m.data;
