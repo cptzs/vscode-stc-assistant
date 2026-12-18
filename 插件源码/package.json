@@ -1,0 +1,661 @@
+{
+  "name": "stc-classroom",
+  "displayName": "STC助手",
+  "description": "面向 STC8、STC32 的离线教学开发环境，支持分组及批量文件管理、串口助手、软件延时、GPIO、定时器、ADC、PWM、串口和 SPI的片段与模块生成、STC 官方编译器、内存概览、语义高亮、实时诊断、下载与源码调试。",
+  "version": "2.15.4",
+  "publisher": "mcu-classroom",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.106.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./extension.js",
+  "extensionKind": [
+    "workspace"
+  ],
+  "activationEvents": [
+    "workspaceContains:**/stc.json",
+    "onLanguage:c",
+    "onLanguage:cpp",
+    "onLanguage:stc-c",
+    "onView:stcAssistant.toolbar",
+    "onView:stcAssistant.files",
+    "onView:stcAssistant.messages"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    },
+    "virtualWorkspaces": {
+      "supported": false
+    }
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "stc-c",
+        "aliases": [
+          "STC C (C51 / C251)"
+        ],
+        "configuration": "./language.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "stc-c",
+        "scopeName": "source.stc-c",
+        "path": "./stc.tmLanguage.json"
+      }
+    ],
+    "configurationDefaults": {
+      "[stc-c]": {
+        "editor.semanticHighlighting.enabled": true
+      }
+    },
+    "semanticTokenScopes": [
+      {
+        "language": "stc-c",
+        "scopes": {
+          "macro": [
+            "entity.name.function.preprocessor.c",
+            "entity.name.function.macro.c"
+          ],
+          "variable": [
+            "variable.other.readwrite.c",
+            "entity.name.variable.c"
+          ],
+          "variable.global": [
+            "variable.other.global.c",
+            "variable.other.readwrite.c"
+          ],
+          "variable.local": [
+            "variable.other.local.c",
+            "variable.other.readwrite.c"
+          ],
+          "parameter": [
+            "variable.parameter.c"
+          ],
+          "function": [
+            "entity.name.function.c"
+          ],
+          "type": [
+            "entity.name.type.c"
+          ],
+          "enumMember": [
+            "variable.other.enummember.c"
+          ],
+          "property": [
+            "variable.other.property.c"
+          ],
+          "label": [
+            "entity.name.label.c"
+          ]
+        }
+      }
+    ],
+    "configuration": {
+      "title": "STC助手",
+      "properties": {
+        "stcClass.check": {
+          "type": "string",
+          "scope": "resource",
+          "default": "typing",
+          "enum": [
+            "typing",
+            "save",
+            "build"
+          ],
+          "enumDescriptions": [
+            "输入时实时检测，短暂停顿后用官方编译器复核",
+            "打开和保存时检查",
+            "按 F7 或运行检查命令时检查"
+          ],
+          "description": "默认在输入时对未保存内容进行实时诊断，显示在编辑器和问题列表。编译器在本地运行。"
+        },
+        "stcClass.editorMode": {
+          "type": "string",
+          "scope": "resource",
+          "default": "auto",
+          "enum": [
+            "auto",
+            "native",
+            "dialect"
+          ],
+          "enumDescriptions": [
+            "保留 C/C++ 语言服务。遇到标准 C 无法表示的位别名或中断声明，在该文件使用 STC 语言服务。",
+            "始终保留原生 C/C++，同时使用 STC 实时诊断。其他扩展可能不识别全部 251 语法。",
+            "对 STC 工程内的 C 和头文件使用 STC C 专用语言服务。"
+          ],
+          "description": "选择 STC 工程的智能提示方式。不会改动其他工程的 C/C++ 设置。"
+        },
+        "stcClass.autoConfigureCpp": {
+          "type": "boolean",
+          "scope": "resource",
+          "default": true,
+          "description": "已安装微软 C/C++ 时，为直接打开的独立 STC 工程在 .vscode/settings.json 指定 STC助手作为配置提供程序。保留已有配置，关闭后不会自动移除历史设置。"
+        },
+        "stcClass.autoDeploy": {
+          "type": "boolean",
+          "scope": "machine",
+          "default": true,
+          "description": "打开受信任的 STC 工程时，从 VSIX 自动部署或修复随附的 STC251-CLI 0.93。"
+        },
+        "stcClass.systemPortsOnly": {
+          "type": "boolean",
+          "default": false,
+          "scope": "machine",
+          "description": "暂停使用 newisp.exe，保留系统串口列表、串口助手和编译。暂停期间无法使用 ISP 写入或初始化。"
+        },
+        "stcClass.autoHeaders": {
+          "type": "boolean",
+          "default": true,
+          "scope": "machine",
+          "description": "从 VSIX 校验并部署三份离线寄存器参考头文件，用于 F12 跳转。"
+        }
+      }
+    },
+    "commands": [
+      {
+        "command": "stcClass.build",
+        "title": "STC助手：编译为 HEX",
+        "icon": "$(tools)"
+      },
+      {
+        "command": "stcClass.install",
+        "title": "STC助手：编译器管理",
+        "icon": "$(tools)"
+      },
+      {
+        "command": "stcClass.check",
+        "title": "STC助手：检查语法和存储占用"
+      },
+      {
+        "command": "stcClass.export",
+        "title": "STC助手：导出网页调试工程"
+      },
+      {
+        "command": "stcClass.newProject",
+        "title": "STC助手：新建工程",
+        "icon": "$(new-folder)"
+      },
+      {
+        "command": "stcClass.newModule",
+        "title": "STC助手：新建模块",
+        "icon": "$(new-file)"
+      },
+      {
+        "command": "stcClass.manage",
+        "title": "STC助手：工程管理",
+        "icon": "$(settings-gear)"
+      },
+      {
+        "command": "stcClass.buildLib",
+        "title": "STC助手：生成静态库",
+        "icon": "$(library)"
+      },
+      {
+        "command": "stcClass.update",
+        "title": "STC助手：从本地 ZIP 更新编译器",
+        "icon": "$(sync)"
+      },
+      {
+        "command": "stcClass.import",
+        "title": "STC助手：导入 STC IDE / AiCube 工程",
+        "icon": "$(folder-opened)"
+      },
+      {
+        "command": "stcClass.flash",
+        "title": "STC助手：编译并下载",
+        "icon": "$(cloud-download)"
+      },
+      {
+        "command": "stcClass.devices",
+        "title": "STC助手：列出下载设备",
+        "icon": "$(plug)"
+      },
+      {
+        "command": "stcClass.identify",
+        "title": "STC助手：用 Link1D 识别芯片",
+        "icon": "$(circuit-board)"
+      },
+      {
+        "command": "stcClass.headers",
+        "title": "STC助手：修复离线头文件",
+        "icon": "$(book)"
+      },
+      {
+        "command": "stcClass.log",
+        "title": "STC助手：打开右侧消息与任务日志",
+        "icon": "$(comment-discussion)"
+      },
+      {
+        "command": "stcClass.linkDebug",
+        "title": "STC助手：启动 Link1D 源码调试",
+        "icon": "$(debug-alt)"
+      },
+      {
+        "command": "stcClass.linkInfo",
+        "title": "STC助手：读取 STC32 硬件参数（Link1D）",
+        "icon": "$(info)"
+      },
+      {
+        "command": "stcClass.instructionStep",
+        "title": "STC助手：单步执行一条机器指令",
+        "enablement": "debugType == stc-link1d && debugState == stopped"
+      },
+      {
+        "command": "stcClass.toggleLabels",
+        "title": "STC助手：切换图标文字",
+        "icon": "$(symbol-text)"
+      },
+      {
+        "command": "stcClass.stop",
+        "title": "STC助手：停止当前任务或调试",
+        "icon": "$(debug-stop)",
+        "enablement": "stcClass.canStop"
+      },
+      {
+        "command": "stcClass.clearMessages",
+        "title": "STC助手：清空已结束的消息",
+        "icon": "$(clear-all)"
+      },
+      {
+        "command": "stcClass.rawLog",
+        "title": "STC助手：查看原始输出",
+        "icon": "$(output)"
+      },
+      {
+        "command": "stcClass.serialMonitor",
+        "title": "STC助手：串口助手"
+      },
+      {
+        "command": "stcClass.generateCode",
+        "title": "STC助手：代码生成（软件延时、GPIO、定时器、ADC、PWM、串口、SPI）"
+      },
+      {
+        "command": "stcClass.downloadMode",
+        "title": "STC助手：下载模式"
+      },
+      {
+        "command": "stcClass.tree.newC",
+        "title": "新建 C 源文件 (.c)"
+      },
+      {
+        "command": "stcClass.tree.newH",
+        "title": "新建头文件 (.h)"
+      },
+      {
+        "command": "stcClass.tree.newFolder",
+        "title": "新建文件夹"
+      },
+      {
+        "command": "stcClass.tree.renameFile",
+        "title": "重命名文件"
+      },
+      {
+        "command": "stcClass.tree.removeFile",
+        "title": "从工程移除（保留文件）"
+      },
+      {
+        "command": "stcClass.tree.deleteFolder",
+        "title": "删除空文件夹"
+      },
+      {
+        "command": "stcClass.tree.newGroup",
+        "title": "新建文件分组…"
+      },
+      {
+        "command": "stcClass.tree.groupC",
+        "title": "新建 C 源文件 (.c)"
+      },
+      {
+        "command": "stcClass.tree.groupH",
+        "title": "新建头文件 (.h)"
+      },
+      {
+        "command": "stcClass.tree.groupModule",
+        "title": "新建模块 (.c + .h)"
+      },
+      {
+        "command": "stcClass.tree.groupAdd",
+        "title": "添加已有文件…"
+      },
+      {
+        "command": "stcClass.tree.renameGroup",
+        "title": "重命名分组…"
+      },
+      {
+        "command": "stcClass.tree.dropGroup",
+        "title": "删除分组（保留文件）"
+      },
+      {
+        "command": "stcClass.tree.trashFile",
+        "title": "从磁盘删除文件…"
+      },
+      {
+        "command": "stcClass.downloadSummary",
+        "title": "STC助手：下载统计"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "stcClass.build",
+        "key": "f7",
+        "when": "stcClass.active && editorTextFocus && (editorLangId == stc-c || editorLangId == c || editorLangId == cpp)"
+      },
+      {
+        "command": "stcClass.flash",
+        "key": "ctrl+f7",
+        "when": "stcClass.active && editorTextFocus && (editorLangId == stc-c || editorLangId == c || editorLangId == cpp)"
+      },
+      {
+        "command": "stcClass.linkDebug",
+        "key": "f5",
+        "when": "stcClass.active && stcClass.canDebug && editorTextFocus && (editorLangId == stc-c || editorLangId == c || editorLangId == cpp) && !inDebugMode"
+      },
+      {
+        "command": "stcClass.instructionStep",
+        "key": "ctrl+alt+f11",
+        "when": "debugType == stc-link1d && debugState == stopped"
+      },
+      {
+        "command": "stcClass.stop",
+        "key": "shift+f5",
+        "when": "stcClass.canStop && (!inDebugMode || debugType == stc-link1d)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "stcClass.toggleLabels",
+          "when": "view == stcAssistant.toolbar",
+          "group": "navigation@1"
+        },
+        {
+          "command": "stcClass.install",
+          "when": "view == stcAssistant.toolbar",
+          "group": "compiler@1"
+        },
+        {
+          "command": "stcClass.update",
+          "when": "view == stcAssistant.toolbar",
+          "group": "compiler@2"
+        },
+        {
+          "command": "stcClass.headers",
+          "when": "view == stcAssistant.toolbar",
+          "group": "compiler@3"
+        },
+        {
+          "command": "stcClass.devices",
+          "when": "view == stcAssistant.toolbar",
+          "group": "device@1"
+        },
+        {
+          "command": "stcClass.identify",
+          "when": "view == stcAssistant.toolbar",
+          "group": "device@2"
+        },
+        {
+          "command": "stcClass.linkInfo",
+          "when": "view == stcAssistant.toolbar",
+          "group": "device@3"
+        },
+        {
+          "command": "stcClass.buildLib",
+          "when": "view == stcAssistant.toolbar",
+          "group": "extra@1"
+        },
+        {
+          "command": "stcClass.export",
+          "when": "view == stcAssistant.toolbar",
+          "group": "extra@2"
+        },
+        {
+          "command": "stcClass.log",
+          "when": "view == stcAssistant.toolbar",
+          "group": "extra@5"
+        },
+        {
+          "command": "stcClass.clearMessages",
+          "when": "view == stcAssistant.messages",
+          "group": "navigation@1"
+        },
+        {
+          "command": "stcClass.rawLog",
+          "when": "view == stcAssistant.messages",
+          "group": "output@1"
+        },
+        {
+          "command": "stcClass.downloadSummary",
+          "when": "view == stcAssistant.toolbar",
+          "group": "device@4"
+        },
+        {
+          "command": "stcClass.downloadSummary",
+          "when": "view == stcAssistant.messages",
+          "group": "output@2"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "stcClass.tree.newC",
+          "when": "false"
+        },
+        {
+          "command": "stcClass.tree.newH",
+          "when": "false"
+        },
+        {
+          "command": "stcClass.tree.newFolder",
+          "when": "false"
+        },
+        {
+          "command": "stcClass.tree.renameFile",
+          "when": "false"
+        },
+        {
+          "command": "stcClass.tree.removeFile",
+          "when": "false"
+        },
+        {
+          "command": "stcClass.tree.deleteFolder",
+          "when": "false"
+        },
+        {
+          "command": "stcClass.tree.newGroup",
+          "when": "false"
+        },
+        {
+          "command": "stcClass.tree.groupC",
+          "when": "false"
+        },
+        {
+          "command": "stcClass.tree.groupH",
+          "when": "false"
+        },
+        {
+          "command": "stcClass.tree.groupModule",
+          "when": "false"
+        },
+        {
+          "command": "stcClass.tree.groupAdd",
+          "when": "false"
+        },
+        {
+          "command": "stcClass.tree.renameGroup",
+          "when": "false"
+        },
+        {
+          "command": "stcClass.tree.dropGroup",
+          "when": "false"
+        },
+        {
+          "command": "stcClass.tree.trashFile",
+          "when": "false"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "stcClass.manage",
+          "when": "view == stcAssistant.files && isWorkspaceTrusted && viewItem =~ /^(stcProject|stcGroup|stcFolder|stcSource|stcLibrary)$/",
+          "group": "0_project@1"
+        },
+        {
+          "command": "stcClass.tree.newC",
+          "when": "view == stcAssistant.files && isWorkspaceTrusted && viewItem =~ /^(stcProject|stcFolder)$/",
+          "group": "1_new@1"
+        },
+        {
+          "command": "stcClass.tree.newH",
+          "when": "view == stcAssistant.files && isWorkspaceTrusted && viewItem =~ /^(stcProject|stcFolder)$/",
+          "group": "1_new@2"
+        },
+        {
+          "command": "stcClass.tree.newFolder",
+          "when": "view == stcAssistant.files && isWorkspaceTrusted && viewItem =~ /^(stcProject|stcFolder)$/",
+          "group": "1_new@3"
+        },
+        {
+          "command": "stcClass.tree.renameFile",
+          "when": "view == stcAssistant.files && isWorkspaceTrusted && viewItem == stcSource",
+          "group": "2_edit@1"
+        },
+        {
+          "command": "stcClass.tree.removeFile",
+          "when": "view == stcAssistant.files && isWorkspaceTrusted && viewItem == stcSource",
+          "group": "2_edit@2"
+        },
+        {
+          "command": "stcClass.tree.deleteFolder",
+          "when": "view == stcAssistant.files && isWorkspaceTrusted && viewItem == stcFolder",
+          "group": "3_delete@1"
+        },
+        {
+          "command": "stcClass.tree.newGroup",
+          "when": "view == stcAssistant.files && isWorkspaceTrusted && viewItem == stcProject",
+          "group": "1_new@0"
+        },
+        {
+          "command": "stcClass.tree.groupC",
+          "when": "view == stcAssistant.files && isWorkspaceTrusted && viewItem == stcGroup",
+          "group": "1_group@1"
+        },
+        {
+          "command": "stcClass.tree.groupH",
+          "when": "view == stcAssistant.files && isWorkspaceTrusted && viewItem == stcGroup",
+          "group": "1_group@2"
+        },
+        {
+          "command": "stcClass.tree.groupModule",
+          "when": "view == stcAssistant.files && isWorkspaceTrusted && viewItem == stcGroup",
+          "group": "1_group@3"
+        },
+        {
+          "command": "stcClass.tree.groupAdd",
+          "when": "view == stcAssistant.files && isWorkspaceTrusted && viewItem == stcGroup",
+          "group": "1_group@4"
+        },
+        {
+          "command": "stcClass.tree.renameGroup",
+          "when": "view == stcAssistant.files && isWorkspaceTrusted && viewItem == stcGroup",
+          "group": "2_edit@1"
+        },
+        {
+          "command": "stcClass.tree.dropGroup",
+          "when": "view == stcAssistant.files && isWorkspaceTrusted && viewItem == stcGroup",
+          "group": "2_edit@2"
+        },
+        {
+          "command": "stcClass.tree.trashFile",
+          "when": "view == stcAssistant.files && isWorkspaceTrusted && viewItem =~ /^(stcSource|stcLibrary)$/",
+          "group": "9_disk@1"
+        }
+      ]
+    },
+    "views": {
+      "stcAssistant": [
+        {
+          "id": "stcAssistant.toolbar",
+          "name": "工具栏",
+          "type": "webview",
+          "initialSize": 4
+        },
+        {
+          "id": "stcAssistant.files",
+          "name": "项目文件",
+          "initialSize": 7
+        }
+      ],
+      "stcMessages": [
+        {
+          "id": "stcAssistant.messages",
+          "name": "STC 概览",
+          "type": "webview",
+          "icon": "stc-messages.svg"
+        }
+      ]
+    },
+    "jsonValidation": [
+      {
+        "fileMatch": "stc.json",
+        "url": "./stc.schema.json"
+      },
+      {
+        "fileMatch": "stc.download.json",
+        "url": "./download.schema.json"
+      }
+    ],
+    "debuggers": [
+      {
+        "type": "stc-link1d",
+        "label": "STC助手 Link1D",
+        "languages": [
+          "stc-c",
+          "c"
+        ]
+      }
+    ],
+    "breakpoints": [
+      {
+        "language": "c"
+      },
+      {
+        "language": "stc-c"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "stcAssistant",
+          "title": "STC助手",
+          "icon": "stc-board.svg"
+        }
+      ],
+      "secondarySidebar": [
+        {
+          "id": "stcMessages",
+          "title": "STC 概览",
+          "icon": "stc-messages.svg"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "stcAssistant.files",
+        "contents": "打开包含 stc.json 的文件夹后，项目文件会显示在这里。",
+        "when": "!stcClass.hasProject"
+      }
+    ]
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/cptzs/vscode-stc-assistant.git"
+  },
+  "bugs": {
+    "url": "https://github.com/cptzs/vscode-stc-assistant/issues"
+  },
+  "homepage": "https://github.com/cptzs/vscode-stc-assistant#readme"
+}

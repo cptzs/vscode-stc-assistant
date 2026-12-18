@@ -1,0 +1,33 @@
+'use strict';
+const assert=require('assert/strict'),path=require('path'),Module=require('module');
+const load=Module._load;
+const host={DataTransferItem:class{constructor(value){this.value=value;}async asString(){return this.value;}}};
+Module._load=function(n,...args){return n==='vscode'?host:load.call(this,n,...args);};
+const ga=require('../group-actions');Module._load=load;
+const root=path.resolve('demo'),source=(file,group)=>({projectDir:root,resourceUri:{scheme:'file',fsPath:path.join(root,file)},group,contextValue:'stcSource'});
+const data={folders:['.','src','inc'],groups:[{name:'A',files:['src/io.c','inc/io.h']},{name:'B',files:[]}]};
+const group=name=>({projectDir:root,contextValue:'stcGroup',group:name});
+const issues=[],moves=[],t=new Map();
+const control=ga.dragDrop(async(d,fn)=>{assert.equal(d,root);const msg=await fn(data);if(msg)moves.push(msg);},e=>issues.push(e.message));
+async function exercise(){
+ const both=[source('src/io.c','A'),source('inc/io.h','A')];
+ control.handleDrag(both,t);await control.handleDrop(group('B'),t);await control.handleDrop(group('B'),t);
+ assert.deepEqual(moves.shift(),{action:'assign',files:['src/io.c','inc/io.h'],group:'B'});
+ control.handleDrag(both,t);await control.handleDrop({...group('B'),projectDir:root+'2'},t);
+ assert.equal(issues.length,1);assert(!moves.length);
+ control.handleDrag(both,t);t.set(ga.mime,new host.DataTransferItem('invented'));await control.handleDrop(group('B'),t);assert(!moves.length);
+ control.handleDrag(both,t);await control.handleDrop(group('A'),t);assert(!moves.length);
+ control.handleDrag(both,t);await control.handleDrop({contextValue:'stcProject',projectDir:root},t);assert.equal(moves.shift().group,'');
+ control.handleDrag(both,t);await control.handleDrop(group('B'),t,{isCancellationRequested:true});assert(!moves.length);
+ control.handleDrag([source('src/io.c','B')],t);await control.handleDrop(group('A'),t);assert.equal(issues.length,2);
+ assert.throws(()=>ga.newItem(data,'groupC','../outside.c'));
+ assert.throws(()=>ga.newItem(data,'groupH','src/bad.c'));
+ assert.throws(()=>ga.newItem(data,'groupH','missing/x.h'));
+ assert.equal(ga.memberPath(data,data.groups[0],'groupH'),'inc');
+ assert.equal(ga.memberPath(data,data.groups[0],'groupC'),'src');
+ assert.equal(await ga.prepare(data,group('A'),'dropGroup',{showWarningMessage:async()=>undefined}),undefined);
+ const pkg=require('../package.json').contributes;
+ for(const action of ga.actions)assert(pkg.menus['view/item/context'].some(x=>x.command==='stcClass.tree.'+action));
+ console.log('PASS menu, cross-group, multi-file, ungroup, cancel, stale, replay, outside and extension guards');
+}
+exercise().catch(e=>{console.error(e);process.exitCode=1;});

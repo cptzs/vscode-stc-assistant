@@ -1,0 +1,56 @@
+{
+  "version": "2.7.0",
+  "files": {
+    "common/stddef.h": "463b9f99c391c81e54a2067f3302d6b20af8982b0f55688ff79758c21234d643",
+    "common/limits.h": "ee0dc0fc39a0da613393f30f9d6e7c7dd905df75630bfb1ee79f3f19700e4410",
+    "common/stdint.h": "e2f89e76e6b550e6c7deb256ea0a45dd078758b771a2e355e612e169b078d2e2",
+    "common/stdbool.h": "03e0c1ce721f3f2f55d5237815529f728b8f63a01461156c865c119529f43420",
+    "common/iso646.h": "2ee4dcdb1a5c0008eb0efaa2f2c4a27c063d5b1ae93ace97a15aef6ca4a36583",
+    "common/assert.h": "0c35ea399daab2f854b3c287481bd76087d3c5f877c4053487ad171c196d88ae",
+    "common/errno.h": "0e5c5849904b8bcef996f660d4d97714f25d11dad89570c6aadc9fa28529947d",
+    "common/inttypes.h": "65f89822629adf7901c05c0b22bb7e1ea2a29fecf69f1d9048b05229eb93ff83",
+    "common/string.h": "8e0734915391ec0a3fa4af4e161c5eeb8909e7a6720ba3628e33dad44197f351",
+    "common/ctype.h": "0e0934b9dce61ae142812b09a62eb454afd88b6c4cbabcbad753cbad1885a9f4",
+    "common/stdarg.h": "45186c07737d300a5ffae9fc5ef872392872eda70a3d4f5b14b0064adf13cd5c",
+    "common/def.h": "51f9c7530837e40ac73da28634966e5642dd1abdc46212a960eb1e78b2265500",
+    "common/stc_fixed.h": "5b28b9e1852f14a4d5f65fef4f9b29da4d6c8458240a1e9a3ded3a689dcbb898",
+    "c51/stdio.h": "926049a205f7760ef0f5b383e07a45964db1cc387c2550ea8de39fcde6b02d03",
+    "c51/stdlib.h": "fb45ee7b4ef5e7cc258588b34d5a909017995da416a7af80d7fc6a3189d48b21",
+    "c51/intrins.h": "e8a78d700a957d6113c82c57b249b697331dc59317d32e1ada1e42870621dcf7",
+    "c51/math.h": "752216417b9dd5d8691c58c4fb7a7b91c664dcf93ab29c08662ead44bca4ec57",
+    "c51/reg51.h": "027b2f69814ddc4ee37ad2f90fae52af91765bca2c001f94945d20572241b65b",
+    "c251/stdio.h": "0f1fea4bf90508103aa99d938f6920c0f1c237809558cf14bd4a446cac37835b",
+    "c251/stdlib.h": "ececba601f4f43efb172146d32ebd3b6b5cf58704711beff438c21159c9970cb",
+    "c251/intrins.h": "a2389a9ce6caa14f85598a98101fdf6180c1d7f713238bef409904fc0ec73e61",
+    "c251/math.h": "625212646e174373d39e0d6f0f39c353be19c563f108d2473328cfdfd2b843e1",
+    "c251/float.h": "0ab57688c3c725222fd77aef1d91480b921beb03b013aef249d969df5d786878",
+    "c251/absacc.h": "f5a38b547d53bf47634c09567a3aafdaae864854551d1c0603aeef2cf5f3b6ba",
+    "c251/stc_class_ctype.c": "dfd18481ae969a8a072a3975ce9f8368c9da68b8b69f093a88463f4973bfe373"
+  },
+  "stage": {
+    "c51": [
+      "stdint.h",
+      "stdbool.h",
+      "errno.h",
+      "assert.h",
+      "inttypes.h",
+      "iso646.h",
+      "stc_fixed.h",
+      "limits.h",
+      "stddef.h",
+      "def.h",
+      "math.h"
+    ],
+    "c251": [
+      "stdint.h",
+      "stdbool.h",
+      "errno.h",
+      "assert.h",
+      "inttypes.h",
+      "iso646.h",
+      "stc_fixed.h",
+      "float.h",
+      "ctype.h"
+    ]
+  }
+}

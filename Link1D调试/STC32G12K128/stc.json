@@ -1,0 +1,6 @@
+{
+  "target": "STC32G12K128",
+  "sources": [
+    "main.c"
+  ]
+}

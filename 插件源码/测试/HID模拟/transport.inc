@@ -1,0 +1,106 @@
+// Test substitute for Windows HID reads and writes. Built only in a separate
+// test directory. The test main has NO path to device enumeration or Win32 HID.
+ std::vector<BYTE> emuFlash;
+ BYTE regs[256]{},ram[16384]{},request[65]{},bits=0;
+ unsigned emuPc=0xff0000,breakAt=0,emuModel=0,uidReads=0;
+ std::string fault;
+ void readFixture(){
+    std::ifstream config("sim-config.txt");
+    std::string name;config>>name>>fault;
+    require(name=="F874"||name=="F7E3"||name=="F8D1","missing-fixture");
+    emuModel=number(name,16);
+    std::ifstream bin("sim-flash.bin",std::ios::binary);
+    emuFlash.resize(0x40000);
+    require(bin.read(reinterpret_cast<char*>(emuFlash.data()),0x40000).good(),"flash-fixture");
+    regs[0x9d]=emuModel==0xf7e3?2:1;
+    regs[0x9f]=fault=="clock"?0x42:0x83;
+    regs[0xf5]=12;
+ }
+ void saveFixture(){
+    std::ofstream f("sim-flash.bin",std::ios::binary);
+    f.write(reinterpret_cast<const char*>(emuFlash.data()),0x40000);
+    require(f.good(),"flash-save");
+ }
+ void advance(){
+    const bool big=emuModel==0xf8d1;
+    const unsigned c=big?256u:64u,loop=big?32u:22u;
+    if(emuPc==0xff0000){emuPc+=3;return;}
+    const unsigned at=emuPc-0xff0000;
+    if(at==loop)emuPc+=big?4:2;
+    else if(at==loop+(big?4:2))emuPc++;
+    else if(at==loop+(big?5:3)){++ram[c];emuPc+=big?4:2;}
+    else if(at==loop+(big?9:5))emuPc+=big?4:3;
+    else if(at==loop+(big?13:8)){ram[c+1]=ram[c];emuPc+=big?4:3;}
+    else emuPc=0xff0000+loop;
+ }
+ void transfer(bool output,BYTE* data){
+    if(output){
+      memcpy(request,data,65);
+      unsigned sum=0;for(auto v:request)sum+=v;
+      require(data[0]==0&&data[1]==0x5a&&!(sum&255),"emu-checksum");
+      std::ofstream log("sim-trace.txt",std::ios::app);
+      log<<encode(Bytes(data+1,data+65))<<"\n";return;
+    }
+    unsigned op=request[2],a=u32(Bytes(request+3,request+7));
+    BYTE len=request[7],v=request[8];
+    Bytes ret;
+    auto sendPC=[&]{for(int i=3;i>=0;--i)ret.push_back(static_cast<BYTE>(emuPc>>(8*i)));};
+    switch(op){
+      case 0x80:readFixture();ret={1,1,1,6,0x55,0x45};break;
+      case 0x81:require(regs[0xea]==0&&regs[0xba]==0&&regs[0xf5]==12,"sim-reg-restore");break;
+      case 0x83:ret={bits};break;
+      case 0x84:
+        if(breakAt){
+           if(emuPc==0xff0000){ram[emuModel==0xf8d1?256:64]=32;}
+           emuPc=breakAt;bits=2;
+        }else bits=1;
+        break;
+      case 0x85:bits=0;advance();sendPC();break;
+      case 0x86:bits=0;break;
+      case 0x87:sendPC();break;
+      case 0x88:require(a+len<=sizeof(ram),"sim-ram");ret=Bytes(ram+a,ram+a+len);break;
+      case 0x89:
+        if(a<0x20000){require(regs[0xea]!=0,"sim-clock");ret=Bytes(len,0x5a);break;}
+        require(regs[0xea]&&regs[0xba]&128,"sim-xfr");
+        if(a==0x7efde0){
+          ++uidReads;
+          ret={static_cast<BYTE>(emuModel>>8),static_cast<BYTE>(emuModel),3,4,5,6,7};
+          if((fault=="swap"&&uidReads>=3)||(fault=="unstable"&&uidReads==2))ret.back()++;
+          ret.resize(len);
+        }else if(a==0x7efdfa){
+          ret={static_cast<BYTE>(fault=="partition"?255:fault=="short"?42:emuModel==0xf874?214:emuModel==0xf7e3?120:119)};
+        }else if(a==0x7efe00)ret={0,1};
+        else if(a==0x7efdeb)ret={122,131,144,152,170,89,102,111,116,121};
+        else require(false,"sim-reg");
+        break;
+      case 0x8b:require(a<256,"sim-sfr");ret={regs[a]};break;
+      case 0x91:require(a<256,"sim-sfr");regs[a]=v;break;
+      case 0x8c:{
+        require(a>=0xfc0000&&a+len<=0x1000000,"sim-address");
+        auto ptr=emuFlash.data()+(a-0xfc0000);
+        ret=Bytes(ptr,ptr+len);break;
+      }
+      case 0x93:case 0x92:{
+        const unsigned lower=emuModel==0xf874?0xff0000:emuModel==0xf7e3?0xfe2000:0xfc4800;
+        const unsigned upper=emuModel==0xf874?0xffd600:0xfffe00;
+        require(!bits&&a>=lower&&a<upper&&regs[0xea]&&regs[0xf5]==24,"sim-target");
+        auto ptr=emuFlash.data()+(a-0xfc0000);
+        if(op==0x93){
+          require(a%512==0&&a+512<=upper,"sim-alignment");
+          std::fill_n(ptr,512,static_cast<BYTE>(255));if(fault=="erase")*ptr=1;
+        }else{
+          require(len&&len<=56&&a+len<=upper,"sim-block");
+          for(unsigned i=0;i<len;++i)ptr[i]&=request[8+i];
+          if(fault=="verify")*ptr^=1;
+        }
+        saveFixture();break;
+      }
+      case 0x94:breakAt=v?a:0;break;
+      default:require(false,"sim-op");
+    }
+    data[0]=0;data[1]=0xa5;data[2]=0;data[3]=static_cast<BYTE>(ret.size());
+    if(!ret.empty())memcpy(data+4,ret.data(),ret.size());
+    unsigned sum=0;for(unsigned i=1;i<64;++i)sum+=data[i];
+    data[64]=static_cast<BYTE>(0u-sum);
+    if(fault=="badpacket"&&op==0x8c)data[64]^=1;
+ }

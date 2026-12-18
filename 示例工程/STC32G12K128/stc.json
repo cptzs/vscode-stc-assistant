@@ -1,0 +1,13 @@
+{
+  "target": "STC32G12K128",
+  "sources": [
+    "src/**/*.c",
+    "drivers/**/*.c"
+  ],
+  "includePaths": [
+    "include",
+    "drivers"
+  ],
+  "exclude": [],
+  "libraries": []
+}

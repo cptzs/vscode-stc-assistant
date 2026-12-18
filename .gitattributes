@@ -1,0 +1,6 @@
+* text=auto eol=lf
+# These resources are verified byte-for-byte by the extension.
+**/offline/stdlib/** -text
+**/offline/*-manifest.json -text
+tools/newisp/** linguist-vendored
+*.svg linguist-generated

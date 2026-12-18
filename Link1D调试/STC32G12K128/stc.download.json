@@ -1,0 +1,7 @@
+{
+  "target": "STC32G12K128",
+  "method": "swd",
+  "swdMode": "diff",
+  "swdKHz": 600,
+  "swdReserveKiB": 0
+}

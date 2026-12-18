@@ -1,0 +1,29 @@
+# Local build trees, dependency archives and editor preferences
+/.build/
+/dist/
+/assets/
+**/build/
+**/node_modules/
+**/.vscode/
+**/.vs/
+*.exe
+*.dll
+*.vsix
+*.zip
+*.tar.*
+*.pdb
+*.obj
+*.hex
+*.log
+*.pem
+*.key
+.env
+.env.*
+*.local
+# STC assets are supplied privately to the build
+/插件源码/offline/include/
+/插件源码/offline/site/
+/插件源码/offline/site-manifest.json
+/插件源码/newisp-LICENSE.txt
+/插件源码/bridge.js
+/插件源码/offline/STC251-CLI-*

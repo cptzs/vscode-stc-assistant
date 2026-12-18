@@ -1,0 +1,92 @@
+#requires -Version 7.2
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)][string]$Assets,
+    [string]$OutputDirectory = (Join-Path $PSScriptRoot '.build'),
+    [switch]$Test
+)
+$ErrorActionPreference = 'Stop'
+$assetsDir = (Resolve-Path -LiteralPath $Assets).Path
+$source = Join-Path $PSScriptRoot '插件源码'
+$native = Join-Path $PSScriptRoot 'tools\newisp'
+$meta = Get-Content -LiteralPath ($source+'\package.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+$zip = 'STC251-CLI-0.93.zip'
+$headers = Get-Content -LiteralPath ($source+'\offline\include-manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json -AsHashtable
+function Assert-Asset([string]$File,[string]$Digest) {
+    if (!(Test-Path -LiteralPath $File -PathType Leaf)) { throw "Missing input $File" }
+    if ((Get-FileHash -LiteralPath $File -Algorithm SHA256).Hash -ne $Digest) { throw "Unexpected SHA-256 for $File" }
+}
+function Invoke-Checked([string]$Program,[string[]]$Arguments) {
+    & $Program @Arguments
+    if ($LASTEXITCODE -ne 0) { throw "$Program exited with $LASTEXITCODE" }
+}
+foreach ($tool in 'node.exe','cl.exe','cmake.exe','ctest.exe','git.exe') {
+    if (!(Get-Command $tool -ErrorAction SilentlyContinue)) { throw "Missing $tool. Start an x64 Developer PowerShell." }
+}
+if ($env:VSCMD_ARG_TGT_ARCH -ne 'x64') { throw 'Use an x64 MSVC Developer PowerShell.' }
+Assert-Asset ($assetsDir+'\'+$zip) '86c6bd233151f08d52d41dcbea51979743317c4b44366c7021e4ec8aa8b07a67'
+foreach ($file in $headers.files.Keys) {
+    if ($file -eq 'version.txt') { continue }
+    if ($file -notmatch '^[A-Z0-9]+\.H$') { throw 'Invalid header name' }
+    Assert-Asset ($assetsDir+'\include\'+$file) $headers.files[$file]
+}
+$tracked = @(& git.exe -C $PSScriptRoot -c core.quotepath=false ls-files -- tools/newisp)
+if ($LASTEXITCODE -or $tracked.Count -lt 1) { throw 'Clone the project with Git so the newisp source package can be built.' }
+$dest = [IO.Path]::GetFullPath($OutputDirectory)
+if ($dest.StartsWith($source+'\',[StringComparison]::OrdinalIgnoreCase) -or $dest.StartsWith($native+'\',[StringComparison]::OrdinalIgnoreCase)) { throw 'Choose an output folder outside the sources.' }
+$run = Join-Path $dest ('stc-'+$meta.version+'-'+[guid]::NewGuid().ToString('N').Substring(0,8))
+$stage = Join-Path $run '插件源码'
+$bin = Join-Path $run 'native'
+$null = [IO.Directory]::CreateDirectory($run)
+foreach ($d in '插件源码','示例工程','运算示例','Link1D调试') {
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot $d) -Destination (Join-Path $run $d) -Recurse
+}
+$inc = $stage+'\offline\include'
+$null = [IO.Directory]::CreateDirectory($inc)
+[IO.File]::WriteAllText($inc+'\version.txt',$headers.version,[Text.UTF8Encoding]::new($false))
+foreach ($file in $headers.files.Keys) {
+    if ($file -ne 'version.txt') { Copy-Item -LiteralPath ($assetsDir+'\include\'+$file) -Destination $inc }
+    Assert-Asset ($inc+'\'+$file) $headers.files[$file]
+}
+Copy-Item -LiteralPath ($assetsDir+'\'+$zip) -Destination ($stage+'\offline')
+$generator = switch (($env:VisualStudioVersion -split '\.')[0]) {
+    '18' { 'Visual Studio 18 2026' }
+    '17' { 'Visual Studio 17 2022' }
+    default { throw 'Use a Visual Studio 2022 or 2026 developer shell.' }
+}
+Invoke-Checked cmake.exe @('-S',$native,'-B',$bin,'-G',$generator,'-A','x64','-DNEWISP_BUILD_TESTS=ON','-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded')
+Invoke-Checked cmake.exe @('--build',$bin,'--config','Release','--parallel','4')
+if ($Test) { Invoke-Checked ctest.exe @('--test-dir',$bin,'-C','Release','--output-on-failure') }
+Copy-Item -LiteralPath ($bin+'\Release\newisp.exe') -Destination $stage
+Copy-Item -LiteralPath ($native+'\LICENSE') -Destination ($stage+'\newisp-LICENSE.txt')
+$archive = [IO.Compression.ZipFile]::Open(($stage+'\newisp-source.zip'),[IO.Compression.ZipArchiveMode]::Create)
+try {
+    foreach ($file in $tracked) {
+        if (!$file.StartsWith('tools/newisp/') -or $file.Contains('..')) { throw "Unexpected source path $file" }
+        $null = [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive,(Join-Path $PSScriptRoot $file),$file.Substring(6))
+    }
+} finally { $archive.Dispose() }
+Push-Location -LiteralPath $bin
+try {
+    Invoke-Checked cl.exe @('/nologo','/utf-8','/std:c++17','/EHsc','/MT','/O2','/Fe:Link1D.exe',($stage+'\Link1D.cpp'),'/link','/INCREMENTAL:NO')
+} finally { Pop-Location }
+Copy-Item -LiteralPath ($bin+'\Link1D.exe') -Destination $stage
+# Pin only the two binaries just built. Runtime validation stays enabled.
+function Set-HelperDigest([string]$Js,[string]$Constant,[string]$Exe) {
+    $file = Join-Path $stage $Js
+    $hash = (Get-FileHash -LiteralPath (Join-Path $stage $Exe) -Algorithm SHA256).Hash.ToLowerInvariant()
+    $body = [IO.File]::ReadAllText($file)
+    $pattern = "const $Constant='[a-f0-9]{64}';"
+    if ([regex]::Matches($body,$pattern).Count -ne 1) { throw "Unexpected digest declaration in $Js" }
+    [IO.File]::WriteAllText($file,($body -creplace $pattern,"const $Constant='$hash';"),[Text.UTF8Encoding]::new($false))
+}
+Set-HelperDigest 'flash.js' 'checksum' 'newisp.exe'
+Set-HelperDigest 'link.js' 'expected' 'Link1D.exe'
+Invoke-Checked node.exe @($stage+'\测试\离线部署.cjs')
+if ($Test) {
+    foreach ($suite in '代码生成','离线标准库','空白工程','源码调试','SPI与ADC生成编译') {
+        Invoke-Checked node.exe @(($stage+'\测试\'+$suite+'.cjs'))
+    }
+    Invoke-Checked node.exe @(($stage+'\测试\定长整数.cjs'),'--compile')
+}
+& ($stage+'\pack.ps1')

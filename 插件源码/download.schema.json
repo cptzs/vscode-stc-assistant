@@ -1,0 +1,283 @@
+{
+  "title": "STC助手下载参数",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "target",
+    "method"
+  ],
+  "properties": {
+    "target": {
+      "type": "string",
+      "enum": [
+        "STC8A8K64D4",
+        "STC32F12K54",
+        "STC32G12K128",
+        "STC32G144K246"
+      ],
+      "description": "目标芯片，决定编译后端及存储容量。"
+    },
+    "method": {
+      "enum": [
+        "uart",
+        "usb",
+        "swd"
+      ]
+    },
+    "port": {
+      "type": "string"
+    },
+    "baud": {
+      "description": "串口写入波特率。握手和校准固定使用 2400 bps。",
+      "type": "integer",
+      "minimum": 1200,
+      "maximum": 3000000
+    },
+    "usbPath": {
+      "type": "string"
+    },
+    "ircHz": {
+      "type": "integer",
+      "description": "目标 IRC 频率（Hz），0 沿用芯片值。下载后程序仍可改变系统时钟。"
+    },
+    "eepromKiB": {
+      "type": "number",
+      "minimum": 0,
+      "description": "EEPROM 分区（KiB），0 沿用。更改分区前请先备份。"
+    },
+    "swdKHz": {
+      "enum": [
+        1000,
+        600,
+        300,
+        100
+      ]
+    },
+    "swdMode": {
+      "enum": [
+        "diff",
+        "first"
+      ]
+    },
+    "swdReserveKiB": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 182,
+      "multipleOf": 0.5,
+      "description": "按工程额外保护程序区，F 保护末尾，G 保护低地址，不改变分区。单位 KiB。"
+    },
+    "resetPin": {
+      "enum": [
+        "keep",
+        "reset",
+        "io"
+      ],
+      "default": "keep",
+      "enumDescriptions": [
+        "沿用芯片复位脚设置",
+        "启用低电平复位",
+        "关闭外部复位，作为 I/O"
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "target": {
+            "const": "STC8A8K64D4"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "method": {
+            "const": "uart"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "target": {
+            "const": "STC8A8K64D4"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "ircHz": {
+            "enum": [
+              0,
+              5529600,
+              6000000,
+              11059200,
+              12000000,
+              18432000,
+              20000000,
+              22118400,
+              24000000,
+              27000000,
+              30000000,
+              33177600,
+              35000000,
+              36864000,
+              40000000,
+              44236800,
+              45000000
+            ]
+          },
+          "eepromKiB": {
+            "multipleOf": 0.5,
+            "maximum": 63.5
+          },
+          "swdReserveKiB": false
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "target": {
+            "const": "STC32F12K54"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "ircHz": {
+            "enum": [
+              0,
+              5529600,
+              6000000,
+              11059200,
+              12000000,
+              22118400,
+              24000000,
+              30000000,
+              32000000,
+              40000000,
+              45158400,
+              48000000,
+              50803200,
+              52000000,
+              56000000
+            ]
+          },
+          "eepromKiB": {
+            "multipleOf": 0.5,
+            "maximum": 53.5
+          },
+          "swdReserveKiB": {
+            "maximum": 53.5,
+            "multipleOf": 0.5
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "target": {
+            "const": "STC32G12K128"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "ircHz": {
+            "enum": [
+              0,
+              5529600,
+              6000000,
+              11059200,
+              12000000,
+              18432000,
+              20000000,
+              22118400,
+              24000000,
+              27000000,
+              30000000,
+              33177600,
+              35000000
+            ]
+          },
+          "eepromKiB": {
+            "multipleOf": 1,
+            "maximum": 127
+          },
+          "swdReserveKiB": {
+            "maximum": 64,
+            "multipleOf": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "target": {
+            "const": "STC32G144K246"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "ircHz": {
+            "enum": [
+              0,
+              5529600,
+              6000000,
+              11059200,
+              12000000,
+              18432000,
+              20000000,
+              22118400,
+              24000000,
+              30000000,
+              32000000,
+              40000000,
+              45158400,
+              48000000,
+              49152000,
+              50803200,
+              55296000,
+              60000000
+            ]
+          },
+          "eepromKiB": {
+            "multipleOf": 2,
+            "maximum": 244
+          },
+          "swdReserveKiB": {
+            "maximum": 182,
+            "multipleOf": 2
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "method": {
+            "const": "swd"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "ircHz": {
+            "const": 0
+          },
+          "eepromKiB": {
+            "const": 0
+          },
+          "resetPin": {
+            "const": "keep"
+          }
+        }
+      }
+    }
+  ]
+}

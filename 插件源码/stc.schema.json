@@ -1,0 +1,135 @@
+{
+  "title": "STC助手工程",
+  "type": "object",
+  "required": [
+    "target"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "target": {
+      "type": "string",
+      "enum": [
+        "STC8A8K64D4",
+        "STC32F12K54",
+        "STC32G12K128",
+        "STC32G144K246"
+      ],
+      "description": "目标芯片，决定编译后端及存储容量。"
+    },
+    "name": {
+      "type": "string", "minLength": 1, "maxLength": 80,
+      "description": "工程显示名称，不改变磁盘文件夹名。"
+    },
+    "groups": {
+      "type": "array",
+      "description": "逻辑分组及显示顺序，不改变文件位置和编译规则。",
+      "items": {
+        "type": "object", "required": ["name", "files"], "additionalProperties": false,
+        "properties": {
+          "name": {"type":"string","minLength":1,"maxLength":80},
+          "files": {"type":"array","items":{"type":"string"},"uniqueItems":true}
+        }
+      }
+    },
+    "sources": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "列出相对工程根目录的 C 文件或匹配规则。省略时搜索所有普通子目录。",
+      "default": [
+        "src/**/*.c",
+        "drivers/**/*.c"
+      ]
+    },
+    "includePaths": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "头文件搜索目录，按数组先后顺序查找。",
+      "default": [
+        "include",
+        "drivers"
+      ]
+    },
+    "exclude": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "排除源文件、头文件或整个目录，例如 tests/** 或 drivers/old.c。"
+    },
+    "libraries": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "需要链接的 STC 静态库，例如 lib/uart.lib。支持两款 STC32。"
+    },
+    "warnAtBytes": {
+      "type": "object",
+      "description": "占用量达到指定字节数时提醒。不会改变实际容量。",
+      "additionalProperties": false,
+      "properties": {
+        "rom": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "ROM 提醒值（字节）。"
+        },
+        "edata": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "EDATA 提醒值（字节），仅适用于两款 STC32。"
+        },
+        "xdata": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "XDATA 提醒值（字节）。"
+        }
+      }
+    },
+    "layout": {
+      "enum": [
+        "classroom",
+        "ide",
+        "aicube"
+      ]
+    },
+    "ide": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "eepromSize": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "stringEncoding": {
+          "enum": [
+            "gb2312",
+            "utf8",
+            "utf-8"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "eepromSize",
+        "stringEncoding"
+      ]
+    }
+  }
+}

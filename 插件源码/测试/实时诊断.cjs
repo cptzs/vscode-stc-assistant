@@ -1,0 +1,63 @@
+'use strict';
+// Run with Node.js 24. Mock the VS Code host. No serial port or HID device access.
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),Module=require('node:module');
+const original=Module._load;
+Module._load=function(name,...args){
+  if(name==='vscode')return {workspace:{isTrusted:false},window:{onDidChangeWindowState:()=>({dispose(){}})}};
+  return original.call(this,name,...args);
+};
+const ui=require('../overview'),intel=require('../intelligence'),cpp=require('../cpp'),project=require('../project');
+Module._load=original;
+assert.deepEqual(intel.fast('a=""; b=1;\n// a=;\n/* x=; */\nchar x=\'=\';\n#define x=;'),[]);
+assert.deepEqual(intel.fast('a=1;\r\n  z =  ;')[0].slice(0,3),[1,4,8]);
+assert.equal(intel.fast('sbit LED=P1^8;')[0][1],12);
+assert.equal(intel.fast('sbit LED=P1^7;').length,0);
+assert.equal(intel.needsDialect('int interrupt_count; // sbit LED=P1^0;'),false);
+assert.equal(intel.needsDialect('sbit LED=P1^0;'),true);
+assert.equal(intel.needsDialect('void isr(void) interrupt 2 {}'),true);
+assert.equal(intel.needsDialect('bit ready; unsigned char xdata list[10];'),false);
+const fixed=fs.readFileSync(path.join(__dirname,'..','offline','stdlib','common','stdint.h'),'utf8');
+const names=intel.parse(fixed,'stdint.h').filter(x=>x.type==='TypeParameter');
+assert.deepEqual(names.map(x=>x.name),['uint8_t','int8_t','uint16_t','int16_t','uint32_t','int32_t']);
+for(const x of names)assert(fixed.startsWith(x.name,x.at));
+assert.deepEqual(intel.parse('uint8_t UART1_ReadByte(void);\nvolatile uint16_t xdata samples[5];\n','adc.h').map(x=>x.name),['UART1_ReadByte','samples']);
+const symbols=intel.parse('void my_fn(unsigned char p);\nvolatile unsigned char xdata buf[40];\n#define MARK 23\n','driver.h');
+assert(symbols.some(s=>s.name==='my_fn'&&s.params==='(unsigned char p)'));
+assert(symbols.some(s=>s.name==='MARK'));assert(symbols.some(s=>s.name==='buf'));
+const target='STC32F12K54',memory={usage:{rom:220,edata:5,xdata:9},warnings:['XDATA 已用 9 B']};
+for(const [chip,info] of Object.entries(project.devices)){
+  const header=fs.readFileSync(path.join(__dirname,'..','offline','include',info.header),'utf8');
+  const subset=intel.parse(header,info.header);
+  assert(subset.some(s=>s.name==='P1'&&s.type==='Field'));
+  const view=cpp.view(header);
+  assert(view.includes('extern volatile unsigned char P1;'));
+  assert(!/^\s*(?:sbit|sfr)\s+/m.test(view));
+  assert.equal(ui.metrics(chip,memory).length,info.edata?6:5);
+}
+assert.equal(ui.metrics(target,memory)[1].limit,4096);
+assert.equal(ui.metrics(target,memory)[2].warning,true);
+const dev={ports:[{port:'COM3',name:'Mock port'}],hid:[{name:'mock',path:'usb-1'}]};
+assert.equal(ui.presence({method:'uart',port:'COM3'},dev).level,'ok');
+assert.equal(ui.presence({method:'uart',port:'COM5'},dev).level,'off');
+assert.equal(ui.presence({method:'usb',usbPath:'usb-1'},dev).level,'ok');
+assert.equal(ui.presence({method:'usb',usbPath:'usb-2'},dev).level,'off');
+assert.match(ui.connection({method:'swd',swdMode:'diff',swdKHz:600}).setting,/600 kHz/);
+assert.notEqual(ui.stateKey('foo',target),ui.stateKey('bar',target));
+assert.notEqual(ui.stateKey('foo',target),ui.stateKey('foo','STC8A8K64D4'));
+const saved=new Map(),ctx={workspaceState:{get:k=>saved.get(k),update:(k,v)=>saved.set(k,v)}};
+const box=ui.create(ctx,()=>{},()=>false);
+const check=rom=>({target,bytes:rom,memory:{...memory,usage:{...memory.usage,rom}}});
+box.record('foo',check(90),false);assert.equal(saved.size,0);
+box.record('foo',check(91),true);box.record('foo',check(92),false);
+assert.equal(saved.get(ui.stateKey('foo',target)).bytes,91);const cfg={target,method:'swd',swdKHz:600};
+box.swdResult('foo',cfg,{reason:'handshake',message:'目标未响应 f8740102030405060708',stage:'握手'});
+const faultKey=[...saved.keys()].find(k=>k.startsWith('stc.lastSWD.'));
+assert.equal(saved.get(faultKey).reason,'handshake');assert.equal(saved.get(faultKey).khz,600);
+assert(!saved.get(faultKey).detail.includes('f8740102030405060708'));
+box.downloaded('foo',{...cfg,method:'uart'});
+const hintKey=[...saved.keys()].find(k=>k.startsWith('stc.ispHint.'));
+assert.equal(saved.get(hintKey).from,'串口 ISP');
+box.swdResult('foo',cfg);assert.equal(saved.get(faultKey),undefined);assert.equal(saved.get(hintKey),null);
+box.dispose();
+console.log('PASS IntelliSense, register views, 4 targets, adapter states and build history');
+

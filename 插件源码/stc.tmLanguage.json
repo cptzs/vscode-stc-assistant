@@ -1,0 +1,15 @@
+{
+  "name": "STC C",
+  "scopeName": "source.stc-c",
+  "patterns": [{"include":"#stc"}, {"include":"source.c"}],
+  "injections": { "L:source.stc-c -comment -string": { "patterns":[{"include":"#stc"}] } },
+  "repository": {
+    "stc": {
+      "patterns": [
+        {"match":"\\b(?:__)?(?:bit|sbit|sfr|sfr16|sfr32)\\b","name":"storage.type.stc"},
+        {"match":"\\b(?:__)?(?:code|data|bdata|idata|pdata|xdata|edata|near|far|huge|reentrant)\\b","name":"storage.modifier.stc"},
+        {"match":"\\b(?:__)?(?:interrupt|using|_at_)\\b","name":"keyword.other.stc"}
+      ]
+    }
+  }
+}
