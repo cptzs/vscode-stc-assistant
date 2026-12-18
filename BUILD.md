@@ -81,4 +81,4 @@ node '.\插件源码\测试\硬件加速.cjs' 'D:\STC-Assets\CLI-0.93'
 
 ## 版本发布
 
-推送与 `插件源码\package.json` 版本一致的正式标签（如 `v2.17.0`）后，[GitHub Actions](.github/workflows/release.yml) 会在 Windows 上构建插件，运行测试，检查包内清单并生成 SHA-256 校验文件。发布附件使用固定文件名，首页的下载链接指向最新正式版。
+推送与 `插件源码\package.json` 版本一致的正式标签（如 `v2.17.1`）后，[GitHub Actions](.github/workflows/release.yml) 会在 Windows 上构建插件，运行测试，检查包内清单并生成 SHA-256 校验文件。发布附件使用固定文件名，首页的下载链接指向最新正式版。

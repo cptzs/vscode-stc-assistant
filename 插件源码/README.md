@@ -1,6 +1,6 @@
 # STC Assistant for VS Code
 
-**STC助手 2.17.0** · 为 STC8 和 STC32 个人开发提供工程管理、代码生成、编译下载、源码调试和串口收发。
+**STC助手 2.17.1** · 为 STC8 和 STC32 个人开发提供工程管理、代码生成、编译下载、源码调试和串口收发。
 
 [下载最新版 VSIX](https://github.com/cptzs/vscode-stc-assistant/releases/latest/download/STC-Assistant.vsix) · [安装指南](https://github.com/cptzs/vscode-stc-assistant/blob/main/BUILD.md) · [示例工程](https://github.com/cptzs/vscode-stc-assistant/tree/main/示例工程)
 

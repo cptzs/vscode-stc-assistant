@@ -7,7 +7,9 @@ Module._load=load;
 const html=require('../management-panel').html();
 assert.match(html,/default-src 'none'/);assert.doesNotMatch(html,/innerHTML|eval\(|https:/);
 new Function(html.split(/<script[^>]*>/)[1].split('</script>')[0]);
-const root=fs.mkdtempSync(path.join(os.tmpdir(),'STC-工程-'));
+// GitHub's Windows runner can expose TEMP through an 8.3 alias. Make
+// the fixture use the same canonical path as a file selected in VS Code.
+const root=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'STC-工程-')));
 const write=(n,s)=>fs.writeFileSync(path.join(root,n),s);
 async function main(){
   for(const d of ['inc','src','lib','build'])fs.mkdirSync(path.join(root,d));
