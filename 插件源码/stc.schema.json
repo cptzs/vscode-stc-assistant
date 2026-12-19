@@ -124,10 +124,9 @@
       }
     },
     "layout": {
-      "enum": [
-        "classroom",
-        "ide",
-        "aicube"
+      "anyOf": [
+        { "enum": ["modular", "ide", "aicube"] },
+        { "const": "classroom", "doNotSuggest": true }
       ]
     },
     "ide": {

@@ -29,6 +29,6 @@ assert(!/secret|private|COM56|ABCD/.test(text));
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'stc-report-')),out=path.join(tmp,'logs','20261215T000000','window2','exthost','output_logging_20261215T000002');
 fs.mkdirSync(out,{recursive:true});
 fs.writeFileSync(path.join(out,'1-STC助手.log'),mixed);fs.writeFileSync(path.join(out,'2-other.log'),mixed);
-r.recent(path.join(path.dirname(out),'mcu-classroom.stc-classroom')).then(res=>{
+r.recent(path.join(path.dirname(out),'lidranger.stc-assistant')).then(res=>{
  assert.deepEqual(res,rows.reverse());console.log('PASS split events, no replay after commit, legacy and new log classification, local-only aggregate');
 }).catch(e=>{console.error(e);process.exitCode=1;});

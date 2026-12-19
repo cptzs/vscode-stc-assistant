@@ -19,7 +19,7 @@ function main(target){
 }
 function example(target){
   return {
-    'stc.json':JSON.stringify({target,layout:'classroom',sources:['src/**/*.c','drivers/**/*.c'],includePaths:['include','drivers'],exclude:[],libraries:[]},null,2)+'\n',
+    'stc.json':JSON.stringify({target,layout:'modular',sources:['src/**/*.c','drivers/**/*.c'],includePaths:['include','drivers'],exclude:[],libraries:[]},null,2)+'\n',
     'src/main.c':main(target)
   };
 }

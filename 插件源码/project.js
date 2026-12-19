@@ -77,7 +77,7 @@ async function config(dir,{allowEmpty=false,inventory=false}={}) {
   };
   const target=raw.target,chip=devices[target],warnAt=raw.warnAtBytes??{};
   const acceleration=require('./acceleration').settings(target,raw.acceleration);
-  if(raw.layout&&!['classroom','ide','aicube'].includes(raw.layout))throw Error('stc.json 工程架构无效。');
+  if(raw.layout&&!['modular','classroom','ide','aicube'].includes(raw.layout))throw Error('stc.json 工程架构无效。');
   if(raw.ide&&(!Number.isInteger(raw.ide.eepromSize)||raw.ide.eepromSize<0||raw.ide.eepromSize>chip.rom||
      typeof raw.ide.name!=='string'||!['gb2312','utf8','utf-8'].includes(raw.ide.stringEncoding)))throw Error('stc.json 中的 ide 参数无效。');
   if(typeof warnAt!=='object'||Array.isArray(warnAt))throw Error('stc.json 的 warnAtBytes 需要按存储区填写。');

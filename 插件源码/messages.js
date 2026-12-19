@@ -96,7 +96,7 @@ function create(ctx){
     if(m?.action==='raw'){raw.show(true);return;}
     const item=history.find(x=>x.id===m?.id);
     if(!item)return;
-    if(m.action==='stop'&&item===active&&!item.stopping)return v.commands.executeCommand('stcClass.stop',item.id);
+    if(m.action==='stop'&&item===active&&!item.stopping)return v.commands.executeCommand('stcAssistant.stop',item.id);
     if(m.action==='copy')return v.env.clipboard.writeText(item.log);
     if(m.action==='locate'&&Number.isInteger(m.index)){
       const loc=locations.get(item.id)?.[m.index];
@@ -120,8 +120,8 @@ function create(ctx){
     web.html=html();send(true);
   }};
   ctx.subscriptions.push(raw,overview,v.window.registerWebviewViewProvider(viewId,provider),
-    v.commands.registerCommand('stcClass.clearMessages',clear),
-    v.commands.registerCommand('stcClass.rawLog',()=>raw.show(true)),
+    v.commands.registerCommand('stcAssistant.clearMessages',clear),
+    v.commands.registerCommand('stcAssistant.rawLog',()=>raw.show(true)),
     {dispose(){disposed=true;clearTimeout(timer);locations.clear();history.length=0;view=undefined;}});
   return {downloaded:overview.downloaded,bindQuick:overview.bindQuick,swdResult:overview.swdResult,select:overview.select,diagnosis:overview.diagnosis,operation:overview.operation,show,append,appendLine,start,progress,summary,usage,problems,finish,
     info(text){if(!active)system=null;appendLine(text);if(!active){system.text=text.slice(0,480);send(true);void show();}else summary(text);}};

@@ -32,7 +32,7 @@ const task=async key=>{const n=state.revision;dispatch({action:key,revision:n});
  const last=state.revision;
  for(const key of actions){
    await task(key);
-   assert.equal(calls.at(-1)[0],'stcClass.'+key);
+   assert.equal(calls.at(-1)[0],'stcAssistant.'+key);
    if(!['import','newProject','serialMonitor','generateCode'].includes(key))assert.equal(calls.at(-1)[1].fsPath,f);
  }
  await task('project');assert.equal(bar.current(),a);assert.equal(state.target,'STC8A8K64D4');
@@ -48,7 +48,7 @@ const task=async key=>{const n=state.revision;dispatch({action:key,revision:n});
  op={id:15,title:'编译',stopping:false};bar.update();await update(()=>state.op?.id===15);
  assert.deepEqual([...state.enabled].sort(),['log','stop']);const was=calls.length;
  dispatch({action:'stop',id:12,revision:state.revision});assert.equal(calls.length,was);
- dispatch({action:'stop',id:15,revision:state.revision});assert.deepEqual(calls.at(-1),['stcClass.stop',15]);
+ dispatch({action:'stop',id:15,revision:state.revision});assert.deepEqual(calls.at(-1),['stcAssistant.stop',15]);
  op={...op,stopping:true};bar.update();await update(()=>state.op?.stopping);assert.deepEqual(state.enabled,['log']);
  console.log('PASS stop target, stale stop and double stop guards');
  console.log('PASS 11 buttons, no project, multiple projects, STC8 guard, stale clicks, labels and busy state');

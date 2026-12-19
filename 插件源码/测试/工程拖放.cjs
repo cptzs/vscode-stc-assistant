@@ -27,7 +27,7 @@ async function exercise(){
  assert.equal(ga.memberPath(data,data.groups[0],'groupC'),'src');
  assert.equal(await ga.prepare(data,group('A'),'dropGroup',{showWarningMessage:async()=>undefined}),undefined);
  const pkg=require('../package.json').contributes;
- for(const action of ga.actions)assert(pkg.menus['view/item/context'].some(x=>x.command==='stcClass.tree.'+action));
+ for(const action of ga.actions)assert(pkg.menus['view/item/context'].some(x=>x.command==='stcAssistant.tree.'+action));
  console.log('PASS menu, cross-group, multi-file, ungroup, cancel, stale, replay, outside and extension guards');
 }
 exercise().catch(e=>{console.error(e);process.exitCode=1;});

@@ -5,7 +5,7 @@ const bundled=require('node:fs').existsSync(path.join(__dirname,'offline',dist.n
 const key='stcAssistant.compilers.1';
 function create(ctx,out,refresh){
   const home=ctx.globalStorageUri.fsPath;
-  const options=()=>v.workspace.getConfiguration('stcClass');
+  const options=()=>require('./upgrade').options(v.workspace);
   const legacy={version:'0.93',dir:path.join(home,'0.93'),project:dist.pinned.project,legacy:true};
   const prefs=()=>ctx.globalState.get(key,{list:[]});
   const describe=(it)=>({...it,dir:dist.location(home,it)});
@@ -124,7 +124,7 @@ function create(ctx,out,refresh){
         set('需要配置',e.message);
         if(!manual) {
           v.window.showWarningMessage('本地编译器部署未完成，请检查官方资源。','编译器管理')
-            .then(a=>{if(a)v.commands.executeCommand('stcClass.install');});
+            .then(a=>{if(a)v.commands.executeCommand('stcAssistant.install');});
           return;
         }
       }
@@ -133,7 +133,7 @@ function create(ctx,out,refresh){
     if(!current)set('未部署');
     else set('兼容旧版，仅编译工程',current.dir);
     if(manual&&!current){
-      if(!bundled){await v.commands.executeCommand('stcClass.resources');return;}
+      if(!bundled){await v.commands.executeCommand('stcAssistant.resources');return;}
       return manage(step);
     }
     return current;
@@ -163,7 +163,7 @@ function create(ctx,out,refresh){
     const pick=await v.window.showQuickPick(choices,{title:'STC助手  ·  编译器管理',placeHolder:current?'当前 '+current.version+'  ·  '+current.dir:'未检测到可用编译器',ignoreFocusOut:true},step?.token);
     step?.check?.();
     switch(pick?.cmd){
-      case 'resources':await v.commands.executeCommand('stcClass.resources');return;
+      case 'resources':await v.commands.executeCommand('stcAssistant.resources');return;
       case 'install':return setup({step});
       case 'update':return setup({step});
       case 'local':return local(step);

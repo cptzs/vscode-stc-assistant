@@ -75,7 +75,7 @@ async function main(){
  }
  let id=0,done=[],releases=0;const ctx={subscriptions:[]};
  const out={start:()=>++id,appendLine:no,progress:no,finish:(...args)=>done.push(args)};
- const ui=display(ctx,out),stop=cmds['stcClass.stop'];
+ const ui=display(ctx,out),stop=cmds['stcAssistant.stop'];
  const session={type:'stc-link1d',id:'fixture'},steps=[];
  const link={ask:async cmd=>{steps.push(cmd);return {running:cmd==='go',pc:0xff0000};},end:async()=>steps.push('end')};
  adapter=new Adapter(link,{symbols:[]},out,()=>{releases++;});adapter.running=true;

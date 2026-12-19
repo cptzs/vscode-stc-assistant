@@ -69,9 +69,9 @@ function attach(ctx,tools,dirs,output,ui){
     const key=msg?.action;
     if(key==='ready'){update();return;}
     if(!permitted.has(key)||!last||!last.state.enabled.includes(key))return;
-    if(key==='log')return v.commands.executeCommand('stcClass.log');
+    if(key==='log')return v.commands.executeCommand('stcAssistant.log');
     if(key==='stop'){
-      if(msg.id&&msg.id===last.state.op?.id&&msg.id===ui.state?.()?.id)return v.commands.executeCommand('stcClass.stop',msg.id);
+      if(msg.id&&msg.id===last.state.op?.id&&msg.id===ui.state?.()?.id)return v.commands.executeCommand('stcAssistant.stop',msg.id);
       return;
     }
     if(executing||ui.busy()||msg.revision!==last.state.revision||last.dir!==current()){update();return;}
@@ -86,8 +86,8 @@ function attach(ctx,tools,dirs,output,ui){
         }));
         const choice=await v.window.showQuickPick(items,{title:'选择工具栏操作的工程',matchOnDetail:true});
         if(choice&&dirs().includes(choice.dir))selected=choice.dir;
-      }else if(standalone.has(key))await v.commands.executeCommand('stcClass.'+key);
-      else if(dir&&dirs().includes(dir))await v.commands.executeCommand('stcClass.'+key,v.Uri.file(dir));
+      }else if(standalone.has(key))await v.commands.executeCommand('stcAssistant.'+key);
+      else if(dir&&dirs().includes(dir))await v.commands.executeCommand('stcAssistant.'+key,v.Uri.file(dir));
     }finally{executing='';update();}
   }
   const provider={
@@ -107,7 +107,7 @@ function attach(ctx,tools,dirs,output,ui){
     }
   };
   ctx.subscriptions.push(v.window.registerWebviewViewProvider('stcAssistant.toolbar',provider),
-    v.commands.registerCommand('stcClass.toggleLabels',async()=>{
+    v.commands.registerCommand('stcAssistant.toggleLabels',async()=>{
       await ctx.globalState.update(compactKey,!ctx.globalState.get(compactKey,false));update();
     }),
     v.debug.onDidChangeActiveDebugSession(update),

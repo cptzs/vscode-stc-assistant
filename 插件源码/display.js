@@ -7,16 +7,16 @@ function display(ctx,out){
   const port=v.window.createStatusBarItem('stcAssistant.port',v.StatusBarAlignment.Right,95);
   const status=v.window.createStatusBarItem('stcAssistant.operation',v.StatusBarAlignment.Right,96);
   const stopItem=v.window.createStatusBarItem('stcAssistant.stop',v.StatusBarAlignment.Right,97);
-  port.name='STC 下载接口';status.name='STC 任务进度';status.command='stcClass.log';
+  port.name='STC 下载接口';status.name='STC 任务进度';status.command='stcAssistant.log';
   stopItem.name='停止 STC 任务';stopItem.color=new v.ThemeColor('debugIcon.stopForeground');
   let viewId=0,ended=false,hide,tick,current,change=()=>{};
   const state=()=>current?{id:current.id,title:current.title,stopping:current.step.stopping(),debug:!!current.session}:null;
   function notify(){
     if(ended)return;
     const a=state();
-    void v.commands.executeCommand('setContext','stcClass.canStop',!!a&&!a.stopping);
+    void v.commands.executeCommand('setContext','stcAssistant.canStop',!!a&&!a.stopping);
     if(a){
-      stopItem.command=a.stopping?undefined:{command:'stcClass.stop',title:'停止',arguments:[a.id]};
+      stopItem.command=a.stopping?undefined:{command:'stcAssistant.stop',title:'停止',arguments:[a.id]};
       stopItem.text=a.stopping?'$(loading~spin) 正在停止':'$(debug-stop) 停止';
       stopItem.tooltip=a.stopping?'等待任务安全结束':'停止'+a.title+'  ·  Shift+F5';
       stopItem.show();
@@ -42,8 +42,8 @@ function display(ctx,out){
     }
   }
   ctx.subscriptions.push(port,status,stopItem,
-    v.commands.registerCommand('stcClass.log',()=>out.show(true)),
-    v.commands.registerCommand('stcClass.stop',stop),{
+    v.commands.registerCommand('stcAssistant.log',()=>out.show(true)),
+    v.commands.registerCommand('stcAssistant.stop',stop),{
     dispose(){ended=true;clearTimeout(hide);clearInterval(tick);current?.step.stop();}
   });
   async function view(dir){
@@ -59,7 +59,7 @@ function display(ctx,out){
     const label=!c?'下载配置':uart?(c.port||'选择串口'):c.method==='swd'?'SWD '+c.swdKHz+' kHz':'USB HID';
     port.text='$(plug) '+label;
     port.tooltip=(c?f.description(c)+'\n':'')+(uart?'点击检测并选择串口':'点击修改下载配置')+'\n'+dir;
-    port.command={command:'stcClass.downloadMode',title:'下载模式',arguments:[v.Uri.file(dir)]};
+    port.command={command:'stcAssistant.downloadMode',title:'下载模式',arguments:[v.Uri.file(dir)]};
     port.show();
   }
   async function run(action,dir,job){

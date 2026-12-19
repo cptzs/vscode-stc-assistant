@@ -18,7 +18,7 @@ try {
         }
     }
     foreach ($required in 'package.json','README.md','LICENSE.txt','icon.png','offline/include-manifest.json','offline/stdlib-manifest.json',
-        'resources.js','stc-source.js','resource-panel.js','export-map.cjs','acceleration.js','arithmetic.cjs','mdu16.cjs','newisp.exe','Link1D.exe','newisp-source.zip','newisp-LICENSE.txt') {
+        'upgrade.js','resources.js','stc-source.js','resource-panel.js','export-map.cjs','acceleration.js','arithmetic.cjs','mdu16.cjs','newisp.exe','Link1D.exe','newisp-source.zip','newisp-LICENSE.txt') {
         if ($z.GetEntry("extension/$required").Length -lt 1) { throw "Missing release entry  $required" }
     }
     function Read-Entry([string]$Name) {
@@ -27,7 +27,9 @@ try {
     }
     $meta = Read-Entry 'extension/package.json' | ConvertFrom-Json
     [xml]$xml = Read-Entry 'extension.vsixmanifest'
-    if ($meta.displayName -cne 'STC Assistant for VS Code' -or $meta.version -cne $pkg.version -or
+    if ($meta.publisher -cne 'lidranger' -or $meta.name -cne 'stc-assistant' -or
+        $xml.PackageManifest.Metadata.Identity.Publisher -cne $meta.publisher -or $xml.PackageManifest.Metadata.Identity.Id -cne $meta.name -or
+        $meta.displayName -cne 'STC Assistant for VS Code' -or $meta.version -cne $pkg.version -or
         $meta.name -cne $pkg.name -or $meta.publisher -cne $pkg.publisher -or
         $xml.PackageManifest.Metadata.Identity.Version -cne $meta.version -or
         $xml.PackageManifest.Metadata.DisplayName -cne $meta.displayName) { throw 'VSIX metadata mismatch' }

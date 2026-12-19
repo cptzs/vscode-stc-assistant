@@ -104,7 +104,7 @@ function attach(context, tools, output, locate) {
     });
   }
   function label(dir,kind,text,detail){
-    const mode=workspace.getConfiguration('stcClass',v.Uri.file(dir)).get('check','typing');
+    const mode=require('./upgrade').options(workspace,v.Uri.file(dir)).get('check','typing');
     const title=mode==='typing'?'实时诊断':mode==='save'?'保存时诊断':'手动诊断';
     output.diagnosis?.(dir,{kind,text,detail,title});
   }
@@ -126,10 +126,10 @@ function attach(context, tools, output, locate) {
     label(dir,errors?'error':all.length?'warn':'ok',prefix+(errors?errors+' 个错误':all.length?all.length+' 个警告':'无错误'),
       all.length?all[0].source+' · '+all[0].message:'STC 编译器已检查当前工程');
   }
-  const diagnostics = languages.createDiagnosticCollection('stc-classroom');
+  const diagnostics = languages.createDiagnosticCollection('stc-assistant');
   const sessions = new Map();
   const mem = window.createStatusBarItem(v.StatusBarAlignment.Left,64);
-  mem.command = 'stcClass.check';
+  mem.command = 'stcAssistant.check';
   const cache = path.join((context.storageUri || context.globalStorageUri).fsPath,'syntax');
   let disposed = false;
   const current = () => window.activeTextEditor?.document;
@@ -250,7 +250,7 @@ function attach(context, tools, output, locate) {
   }
   function schedule(dir,event,doc) {
     const s=state(dir);s.verdict=null;
-    const mode=workspace.getConfiguration('stcClass',doc.uri).get('check','typing');
+    const mode=require('./upgrade').options(workspace,doc.uri).get('check','typing');
     clearTimeout(s.timer);clearTimeout(s.preview);
     ++s.generation;
     s.background?.abort();s.background=undefined;
@@ -285,7 +285,7 @@ function attach(context, tools, output, locate) {
     roots.set(key,dir);
     if(name==='stc.json'&&event==='typing')return;
     if(name!=='stc.json'){
-      const mode=workspace.getConfiguration('stcClass',doc.uri).get('editorMode','auto');
+      const mode=require('./upgrade').options(workspace,doc.uri).get('editorMode','auto');
       const native=doc.languageId==='c'||doc.languageId==='cpp';
       const text=mode==='auto'?doc.getText():'';
       const masked=intel.clean(text);
@@ -333,8 +333,8 @@ function attach(context, tools, output, locate) {
     }),
     workspace.onDidSaveTextDocument(doc=>track(doc,'save')),
     workspace.onDidChangeConfiguration(e=>{
-      if(e.affectsConfiguration('stcClass.check')||e.affectsConfiguration('stcClass.editorMode')||
-         e.affectsConfiguration('stcClass.autoConfigureCpp')||e.affectsConfiguration('C_Cpp.default')||
+      if(e.affectsConfiguration('stcClass')||e.affectsConfiguration('stcAssistant.check')||e.affectsConfiguration('stcAssistant.editorMode')||
+         e.affectsConfiguration('stcAssistant.autoConfigureCpp')||e.affectsConfiguration('C_Cpp.default')||
          e.affectsConfiguration('C_Cpp.intelliSenseEngine'))recheck();
     }),
     workspace.onDidCloseTextDocument(doc=>{

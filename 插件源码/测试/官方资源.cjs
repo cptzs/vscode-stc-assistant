@@ -7,8 +7,8 @@ Module._load=function(n,...a){return n==='vscode'?{}:load.call(this,n,...a);};
 const {html}=require('../resource-panel');Module._load=load;
 async function main(){
   assert.equal(pkg.displayName,'STC Assistant for VS Code');
-  assert.equal(pkg.publisher+'.'+pkg.name,'mcu-classroom.stc-classroom');
-  assert.ok(pkg.contributes.commands.some(x=>x.command==='stcClass.resources'));
+  assert.equal(pkg.publisher+'.'+pkg.name,'lidranger.stc-assistant');
+  assert.ok(pkg.contributes.commands.some(x=>x.command==='stcAssistant.resources'));
   const page=html('testnonce');
   assert.match(page,/<input id="consent" type="checkbox">/);
   assert.match(page,/个人学习或兴趣开发，不用于商用发布/);

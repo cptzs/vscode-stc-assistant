@@ -275,7 +275,7 @@ namespace {
 
 
 // Offline transport: only MCU replies are simulated. Exercise real ProgramOptions framing.
-struct ClassroomLoop : stcisp::IChannel {
+struct AssistantLoop : stcisp::IChannel {
     std::vector<uint8_t> written,reply;
     std::string name="in-memory";
     bool hid=false;
@@ -296,18 +296,18 @@ struct ClassroomLoop : stcisp::IChannel {
     uint32_t CurrentBaud() const override{return 115200;}
     const std::string& PortName() const override{return name;}
 };
-struct ClassroomUart : stc::ProtocolStc32Uart {
+struct AssistantUart : stc::ProtocolStc32Uart {
     void calibrated(uint32_t freq) {m_trimValid=true;m_trimFreq=freq;m_trimAdj=110;m_trimRange=16;m_trimDivider=1;}
 };
-void TestClassroomOptions() {
+void TestAssistantOptions() {
     for(unsigned id:{0xf7f4u,0xf874u,0xf7e3u,0xf8d1u})
     for(bool usb:{false,true}){
         if(usb && id==0xf7f4u)continue;
         for(bool useReset:{false,true})
         for(const std::string mode:{"","uart","usb","swd0","swd1","swd2","swd3"}){
             if(!mode.empty() && (usb || id==0xf7f4))continue;
-            ClassroomLoop io;io.hid=usb;
-            ClassroomUart serial;
+            AssistantLoop io;io.hid=usb;
+            AssistantUart serial;
             stc::ProtocolStc32Hid hid;
             stc::IStcProtocol& dev=usb?static_cast<stc::IStcProtocol&>(hid):static_cast<stc::IStcProtocol&>(serial);
             const uint32_t hz=!usb&&id==0xf874?52000000u:24000000u;
@@ -342,13 +342,13 @@ void TestClassroomOptions() {
 
 // STC Assistant 2.13.0. Replay sanitized sample counts with a monotonic
 // virtual clock. No physical device, no time-based sleeps during calibration.
-struct CalClock : ClassroomUart {
+struct CalClock : AssistantUart {
     uint32_t measured() const {return m_trimFreq;}
     mutable uint64_t ms=0;
     uint64_t Tick() const override { return ms; }
     void Delay(uint32_t n) const override { ms+=n; }
 };
-struct CalLink : ClassroomLoop {
+struct CalLink : AssistantLoop {
     CalClock chip;
     int requests=0,second=0,negotiated=0,pulses=0;
     int drop=0,split=3;
@@ -424,7 +424,7 @@ void TestAssistantCalibration(){
 
 void RunProtocolFramingTests()
 {
-    TestAssistantCalibration(); TestClassroomOptions(); TestBasePacketLayout();
+    TestAssistantCalibration(); TestAssistantOptions(); TestBasePacketLayout();
     TestEpilogueAppendsTrailer();
     TestParseOfChipRepliesForEveryProtocol();
     TestHostDirectionFramingPerFamily();

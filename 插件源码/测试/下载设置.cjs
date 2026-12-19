@@ -30,7 +30,7 @@ cp.spawn=(exe,argv,opts)=>{
     }else{
       assert.equal(env.STC_ASSISTANT_INTERFACE,undefined);
       assert(['list','inspect'].includes(op));
-      if(op==='list')proc.stdout.emit('data','STC_PORT\tCOM12\t'+(changed&&++calls===2?'Changed':'Course')+'\tUART\t0\t0\t0\nSTC_HID\t\\\\?\\hid#vid_34bf&pid_1001#test\tClassroom\nSTC_END\n');
+      if(op==='list')proc.stdout.emit('data','STC_PORT\tCOM12\t'+(changed&&++calls===2?'Changed':'Board')+'\tUART\t0\t0\t0\nSTC_HID\t\\\\?\\hid#vid_34bf&pid_1001#test\tDevice\nSTC_END\n');
       proc.emit('close',0);
     }
   });return proc;

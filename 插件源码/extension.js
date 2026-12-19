@@ -19,16 +19,27 @@ async function save(dir,step){
   for(const doc of list){step?.check();if(!await doc.save())throw Error('保存失败  '+doc.fileName);}
 }
 async function activate(ctx){
+  const upgrade=require('./upgrade');
+  if(v.extensions.getExtension(upgrade.legacyId)){
+    void window.showWarningMessage('检测到旧版 STC助手。请先禁用 2.17.x 或更早版本并重新加载窗口，再使用新版。');
+    return;
+  }
   const isp=require('./isp-state');
-  const syncIsp=()=>isp.setPaused(workspace.getConfiguration('stcClass').get('systemPortsOnly')===true);
+  const syncIsp=()=>isp.setPaused(upgrade.options(workspace).get('systemPortsOnly')===true);
   syncIsp();
   ctx.subscriptions.push(workspace.onDidChangeConfiguration(e=>{
-    if(e.affectsConfiguration('stcClass.systemPortsOnly'))syncIsp();
+    if(e.affectsConfiguration('stcAssistant.systemPortsOnly')||e.affectsConfiguration('stcClass.systemPortsOnly'))syncIsp();
   }));
   const output=require('./messages').create(ctx);
+  if(workspace.isTrusted){
+    try{
+      const count=await upgrade.migrate(ctx.globalStorageUri);
+      if(count)output.appendLine('已从旧版校验并复制 '+count+' 个本地资源文件。');
+    }catch(err){output.appendLine('迁移未完成，请检查官方资源。'+(err.code||''));}
+  }
   const ui=require('./display').display(ctx,output);
   const status=window.createStatusBarItem(v.StatusBarAlignment.Left,65);
-  status.text='$(tools) STC助手  F7';status.command='stcClass.build';status.tooltip='保存当前工程并编译 HEX';
+  status.text='$(tools) STC助手  F7';status.command='stcAssistant.build';status.tooltip='保存当前工程并编译 HEX';
   ctx.subscriptions.push(status);
   let dirs=[],refresh=()=>{},disposed=false,rescanTimer,activeToken=0;
   const tools=require('./toolchain').create(ctx,output,()=>refresh());
@@ -47,10 +58,10 @@ async function activate(ctx){
     if(disposed||token!==activeToken)return;
     if(dir&&(editorChanged||!toolbar.current()))toolbar.select(dir);
     const ok=!!dir&&/\.[ch]$|[\\/]stc\.json$/i.test(uri.fsPath);
-    await commands.executeCommand('setContext','stcClass.active',ok);
+    await commands.executeCommand('setContext','stcAssistant.active',ok);
     const canDebug=ok&&await project.config(dir).then(c=>require('./layout').supported(c.target),()=>false);
     if(disposed||token!==activeToken)return;
-    await commands.executeCommand('setContext','stcClass.canDebug',canDebug);
+    await commands.executeCommand('setContext','stcAssistant.canDebug',canDebug);
     if(ok)status.show();else status.hide();
     if(token===activeToken&&!disposed)await ui.view(ok?dir:undefined);
   }
@@ -60,7 +71,7 @@ async function activate(ctx){
     if(disposed)return;
     dirs=[...new Set(matches.filter(u=>u.scheme==='file').map(u=>path.dirname(u.fsPath)))].sort();
     refresh();output.select(toolbar.current(),true);
-    await commands.executeCommand('setContext','stcClass.hasProject',dirs.length>0);
+    await commands.executeCommand('setContext','stcAssistant.hasProject',dirs.length>0);
     await active();
     if(dirs.length){
       support.backend();
@@ -95,7 +106,7 @@ async function activate(ctx){
     return window.showQuickPick(dirs,{title:'选择 STC 工程'});
   }
   function register(name,handler,needProject=true){
-    ctx.subscriptions.push(commands.registerCommand('stcClass.'+name,async(arg,...args)=>{
+    ctx.subscriptions.push(commands.registerCommand('stcAssistant.'+name,async(arg,...args)=>{
       if(!workspace.isTrusted)return;
       try{
         const dir=name==='manage'&&!arg&&toolbar.current()?toolbar.current():needProject?await choose(arg):undefined;
@@ -184,6 +195,7 @@ async function activate(ctx){
       return result;
     }finally{libBusy.delete(dir);}
   });
+  upgrade.aliases(ctx,commands);
   void scan().catch(e=>output.appendLine(e.message));
 }
 module.exports={activate};

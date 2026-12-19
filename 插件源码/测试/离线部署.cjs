@@ -5,7 +5,7 @@ const dist=require('../distribution'),local=require('../offline');
 const pkg=require('../package.json');
 async function main(){
   assert.equal(pkg.displayName,'STC Assistant for VS Code');
-  assert.equal(pkg.publisher+'.'+pkg.name,'mcu-classroom.stc-classroom');
+  assert.equal(pkg.publisher+'.'+pkg.name,'lidranger.stc-assistant');
   assert.equal(pkg.icon,'icon.png');
   const icon=fs.readFileSync(path.join(__dirname,'..',pkg.icon));
   assert.equal(icon.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
@@ -22,15 +22,15 @@ async function main(){
     const body=fs.readFileSync(path.join(__dirname,'..',f),'utf8');
     assert.doesNotMatch(body,/https?:\/\/|openExternal\s*\(|\bfetch\s*\(|dist\.(download|latest)\s*\(/);
   }
-  assert.equal(pkg.contributes.configuration.properties['stcClass.autoUpdateCheck'],undefined);
+  assert.equal(pkg.contributes.configuration.properties['stcAssistant.autoUpdateCheck'],undefined);
   const inc=JSON.parse(read('include-manifest.json'));
   assert.equal(Object.keys(inc.files).filter(k=>k.endsWith('.H')).length,3);
   for(const [name,sha] of Object.entries(inc.files))assert.equal(dist.sha(read('include/'+name)),sha);
   assert.equal(local.serve,undefined);
   for(const f of ['site','site-manifest.json','../bridge.js'])assert.equal(fs.existsSync(path.join(local.root,f)),false);
   const ids=pkg.contributes.commands.map(c=>c.command);
-  assert.ok(ids.includes('stcClass.export')&&ids.includes('stcClass.import'));
-  assert.doesNotMatch(JSON.stringify(pkg),/stcClass\.(web|closeBridge)"/);
+  assert.ok(ids.includes('stcAssistant.export')&&ids.includes('stcAssistant.import'));
+  assert.doesNotMatch(JSON.stringify(pkg),/stcAssistant\.(web|closeBridge)"/);
   const base=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'stc-headers-'));
   assert.equal(await local.headers(base),inc.version);
   fs.writeFileSync(path.join(base,'include','STC8A8K64D4.H'),'bad copy');

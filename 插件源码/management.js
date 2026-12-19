@@ -334,7 +334,7 @@ function attach(ctx,dirs,ui,out,refresh,select,current=()=>null){
             ensureReady(ready);
             let list;
             if(m.action==='buildLib')list=items.selected(m.files,(await read(root)).sources);
-            await v.commands.executeCommand('stcClass.'+m.action,uri(root),list);
+            await v.commands.executeCommand('stcAssistant.'+m.action,uri(root),list);
           }else{
             if(writing)throw Error('另一个工程正在处理文件，请稍后重试。');
             lock=writing=true;

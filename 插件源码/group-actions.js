@@ -95,7 +95,7 @@ async function prepare(data,node,action,prompt=v.window){
 }
 function attach(ctx,manager){
   const report=e=>v.window.showErrorMessage('STC助手 · '+e.message);
-  for(const action of actions)ctx.subscriptions.push(v.commands.registerCommand('stcClass.tree.'+action,async(node,selection)=>{
+  for(const action of actions)ctx.subscriptions.push(v.commands.registerCommand('stcAssistant.tree.'+action,async(node,selection)=>{
     if(!node?.projectDir||!v.workspace.isTrusted)return;
     try{
       if(action==='trashFile'&&Array.isArray(selection)&&selection.length>1)throw Error('磁盘删除每次仅限一个文件，请先取消多选。');

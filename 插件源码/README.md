@@ -2,7 +2,7 @@
 
 STC8 / STC32 开发助手，支持多文件工程、实时语法检查、外设代码生成和串口收发。无需 Keil，配置完成后可离线使用。
 
-**Windows x64 · VS Code 1.106+**　[安装指南](https://github.com/cptzs/vscode-stc-assistant/blob/main/BUILD.md) · [使用手册](https://github.com/cptzs/vscode-stc-assistant/blob/main/docs/README.md) · [示例工程](https://github.com/cptzs/vscode-stc-assistant/tree/main/示例工程)
+**Windows x64 · VS Code 1.106+**　[旧版升级](https://github.com/cptzs/vscode-stc-assistant/blob/main/BUILD.md#从旧版升级) · [安装指南](https://github.com/cptzs/vscode-stc-assistant/blob/main/BUILD.md) · [使用手册](https://github.com/cptzs/vscode-stc-assistant/blob/main/docs/README.md) · [示例工程](https://github.com/cptzs/vscode-stc-assistant/tree/main/示例工程)
 
 ## 第一次编译
 

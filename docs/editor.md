@@ -8,20 +8,20 @@
 
 在受信任的 STC 工程打开 .c 或 .h 文件。输入时就能收到补全、悬停说明和波浪线。可以用 Ctrl+空格手动触发补全，按 F12 查看定义。例如在函数内把赋值写成 `last = ;`，等红线出现再改回 `last = 0;`。全程无需保存或点“检查”。
 
-- 默认 `stcClass.check` 为 `typing`。先快速检查空赋值和越界位号，再在停顿约 185 毫秒后启动本机 STC 编译器复核整个工程。完整诊断用时与工程规模和电脑性能有关。检查读取包含未保存修改的本地副本，不更新正式 HEX 和调试映射。“检查”按钮可立即复核并查看完整日志。
-- 如果以前手动设成 `save` 或 `build`，请到设置中搜索 `stcClass.check` 改回 `typing`。这两种模式分别在保存时或手动操作时检查。升级保留已有选择。
+- 默认 `stcAssistant.check` 为 `typing`。先快速检查空赋值和越界位号，再在停顿约 185 毫秒后启动本机 STC 编译器复核整个工程。完整诊断用时与工程规模和电脑性能有关。检查读取包含未保存修改的本地副本，不更新正式 HEX 和调试映射。“检查”按钮可立即复核并查看完整日志。
+- 如果以前手动设成 `save` 或 `build`，请到设置中搜索 `stcAssistant.check` 改回 `typing`。这两种模式分别在保存时或手动操作时检查。升级保留已有选择。
 ### STC C 语义高亮
 
 - STC C 使用当前 VS Code 主题的变量、宏、函数、参数和类型颜色。寄存器及 `sbit` 位别名按全局变量处理。主题决定各类符号是否使用不同颜色。按 Ctrl+K，再按 Ctrl+T 即可切换主题。
-- 完成资源部署后，无需联网或额外安装微软 C/C++ 扩展。`auto` 模式下，含 `interrupt 1`、`sbit LED=P1^0;` 等特殊声明的文件自动进入 STC C。若希望本工程所有 C 和头文件都使用这套着色，可以在工作区设置中把 `stcClass.editorMode` 设为 `dialect`。
+- 完成资源部署后，无需联网或额外安装微软 C/C++ 扩展。`auto` 模式下，含 `interrupt 1`、`sbit LED=P1^0;` 等特殊声明的文件自动进入 STC C。若希望本工程所有 C 和头文件都使用这套着色，可以在工作区设置中把 `stcAssistant.editorMode` 设为 `dialect`。
 - 语义着色使用正在编辑的代码和引用的头文件，支持未保存的修改，不启动额外编译任务。仅为 `stc-c` 注册着色服务，保留普通 C/C++ 的原有服务。若只显示基础语法色，请检查右下角语言模式和 `[stc-c]` 下的 `editor.semanticHighlighting.enabled` 设置。
 - 这项功能用于辅助阅读。复杂宏展开、条件编译的实际分支、非标准声明的类型推导可能与编译器有差异。语法检查和 F7 编译仍使用原有的 STC 工具链。
 
 ### 语言模式与检查
 
-- 默认 `stcClass.editorMode` 为 `auto`。普通文件沿用 C/C++ 语言模式。已安装微软 C/C++ 扩展时，会向它提供当前工程的头文件路径、STC 关键字和寄存器声明。标准 C 无法表达的 `sbit LED=P1^0;` 或 `interrupt 1` 等声明会使该文件自动使用 STC C 专用服务。删除这类声明后会切回原模式。使用寄存器需先包含对应的芯片头文件。
-- 安装微软 C/C++ 时，直接打开含 stc.json 的工程目录，插件才会为该目录在 `.vscode/settings.json` 中指定 `C_Cpp.default.configurationProvider` 为 `mcu-classroom.stc-classroom`。这是为了让同时装有多种开发扩展的电脑也能选对工程路径。全局配置、已有配置提供程序、非空编译命令数据库设置和已有 c_cpp_properties.json 都会保留。打开多工程父目录时，扩展保留父目录的设置。在自动模式下，若工作区未指定 C/C++ 包含路径或其他配置提供程序，直接引用芯片头文件或 `stc_fixed.h` 的文件会使用 STC C。显式选择 `native` 模式可以保留原生服务。若已有提供程序而微软扩展提示 1696，请核对其头文件路径。可参考 [微软 C/C++ 配置说明](https://code.visualstudio.com/docs/cpp/configure-intellisense#_configuration-providers)。
-- 如需自行管理，可关闭 `stcClass.autoConfigureCpp`。这个选项阻止新增设置，先前写入的配置可在当前工程设置中单独移除。
+- 默认 `stcAssistant.editorMode` 为 `auto`。普通文件沿用 C/C++ 语言模式。已安装微软 C/C++ 扩展时，会向它提供当前工程的头文件路径、STC 关键字和寄存器声明。标准 C 无法表达的 `sbit LED=P1^0;` 或 `interrupt 1` 等声明会使该文件自动使用 STC C 专用服务。删除这类声明后会切回原模式。使用寄存器需先包含对应的芯片头文件。
+- 安装微软 C/C++ 时，直接打开含 stc.json 的工程目录，插件才会为该目录在 `.vscode/settings.json` 中指定 `C_Cpp.default.configurationProvider` 为 `lidranger.stc-assistant`。这是为了让同时装有多种开发扩展的电脑也能选对工程路径。仅将旧版 STC助手的提供程序切换到新标识。全局配置、第三方配置提供程序、非空编译命令数据库设置和已有 c_cpp_properties.json 都会保留。打开多工程父目录时，扩展保留父目录的设置。在自动模式下，若工作区未指定 C/C++ 包含路径或其他配置提供程序，直接引用芯片头文件或 `stc_fixed.h` 的文件会使用 STC C。显式选择 `native` 模式可以保留原生服务。若已有提供程序而微软扩展提示 1696，请核对其头文件路径。可参考 [微软 C/C++ 配置说明](https://code.visualstudio.com/docs/cpp/configure-intellisense#_configuration-providers)。
+- 如需自行管理，可关闭 `stcAssistant.autoConfigureCpp`。这个选项阻止新增设置，先前写入的配置可在当前工程设置中单独移除。
 - `native` 保留原生语言模式，微软扩展可能对部分 251 语法误报。`dialect` 在 STC 工程使用专用服务。不会关闭微软扩展或全局的错误提示。未安装微软扩展时，可离线使用 STC 的工程符号、寄存器、函数参数提示和编译器诊断。内置补全未覆盖完整的标准 C 类型推导和重构功能。
 
 F7 会先保存本工程的 C、H 和配置文件。只使用本次明确报告生成成功的 HEX。出现编译器错误时，上次的固件可能被标记为 `.stale-时间戳`。请先修复问题再下载。

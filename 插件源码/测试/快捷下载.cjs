@@ -2,7 +2,7 @@
 // Offline only. Verify the mode matrix, two isolated connection stages and no replay of a failed write.
 const assert=require('node:assert/strict'),quick=require('../quick'),swd=require('../swd');
 const flash=require('../flash'),chips=require('../chips.json'),{createTask}=require('../task');
-const target='STC32F12K54',dir='lab',devices={ports:[{port:'COM12',name:'Course'}],hid:[]};
+const target='STC32F12K54',dir='lab',devices={ports:[{port:'COM12',name:'Board'}],hid:[]};
 let count=0;
 for(const [t,chip] of Object.entries(chips)){
   for(const method of flash.methods(t)){

@@ -268,7 +268,7 @@ function attach(ctx,out,register,compile){
       pending.step.bindDebug(session,active);pending=null;
       return new v.DebugAdapterInlineImplementation(active);
     }
-  }),{dispose(){active?.dispose();}},v.commands.registerCommand('stcClass.instructionStep',async()=>{
+  }),{dispose(){active?.dispose();}},v.commands.registerCommand('stcAssistant.instructionStep',async()=>{
     const live=v.debug.activeDebugSession;
     if(live?.type===type)await live.customRequest('stepIn',{threadId:1,granularity:'instruction'});
   }));

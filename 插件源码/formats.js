@@ -117,7 +117,7 @@ async function fromCube(entry,target){
   return {files,notes};
 }
 async function create(dir,target,layout){
-  if(layout==='classroom')return templates.create(dir,target);
+  if(layout==='modular'||layout==='classroom')return templates.create(dir,target);
   if(layout==='ide'){
     const b={kind:'stc251-project',v:3,name:target+'_Lab',target,eepromSize:1024,stringEncoding:'gb2312',libs:[],
       files:[{path:'main.c',content:templates.main(target)}]};

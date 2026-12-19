@@ -8,7 +8,7 @@ const lab=fs.mkdtempSync(path.join(os.tmpdir(),'stc-ram-'));
   const cli=await d.deploy(lab,d.readArchive(fs.readFileSync(path.join(__dirname,'..','offline',d.nameFor(d.pinned.version))),d.pinned.version));
   for(const [target,chip] of Object.entries(project.devices)){
     const dir=path.join(lab,target);fs.mkdirSync(dir);
-    await forms.create(dir,target,'classroom');
+    await forms.create(dir,target,'modular');
     async function compile(text,write=true){
       fs.writeFileSync(path.join(dir,'src','main.c'),'#include <'+chip.header+'>\n'+text+'\n');
       const result=await cc.build(await project.snapshot(dir),lab,cli,()=>{},write);

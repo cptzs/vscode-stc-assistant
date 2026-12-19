@@ -57,14 +57,17 @@ function create(ctx,locate){
   async function configure(){
     for(const {uri} of v.workspace.workspaceFolders||[]){
       if(closed||uri.scheme!=='file'||examined.has(uri.fsPath)||!v.workspace.isTrusted)continue;
-      if(!v.workspace.getConfiguration('stcClass',uri).get('autoConfigureCpp',true))continue;
+      if(!require('./upgrade').options(v.workspace,uri).get('autoConfigureCpp',true))continue;
       const root=await folder(uri);
       if(!root||p.key(root.dir)!==p.key(uri.fsPath))continue;
       const config=v.workspace.getConfiguration('C_Cpp',uri);
       const selected=config.inspect('default.configurationProvider');
-      if(!selected||selected.workspaceFolderValue!==undefined||selected.workspaceValue!==undefined||
-         selected.globalValue!==undefined||config.get('default.configurationProvider')||
-         config.get('intelliSenseEngine')==='disabled'||[config.get('default.compileCommands')].flat().some(Boolean))continue;
+      if(!selected||config.get('intelliSenseEngine')==='disabled'||
+         [config.get('default.compileCommands')].flat().some(Boolean))continue;
+      const active=config.get('default.configurationProvider');
+      const old=active===require('./upgrade').legacyId;
+      if(!old&&(selected.workspaceFolderValue!==undefined||selected.workspaceValue!==undefined||
+         selected.globalValue!==undefined||active))continue;
       const settings=path.join(uri.fsPath,'.vscode');
       const stat=async f=>fs.lstat(f).catch(e=>{if(e.code!=='ENOENT')throw e;});
       const homeStat=await stat(settings),file=path.join(settings,'settings.json');
@@ -120,7 +123,7 @@ function create(ctx,locate){
     if(!extension||closed||supplied.has(p.key(doc.fileName)))return false;
     const root=v.workspace.getWorkspaceFolder(doc.uri)?.uri;
     if(!root||root.scheme!=='file'||p.key(root.fsPath)===p.key(dir))return false;
-    if(!v.workspace.getConfiguration('stcClass',doc.uri).get('autoConfigureCpp',true))return false;
+    if(!require('./upgrade').options(v.workspace,doc.uri).get('autoConfigureCpp',true))return false;
     const c=v.workspace.getConfiguration('C_Cpp',doc.uri);
     // Desktop C/C++ headers in user settings do not configure an STC
     // subproject. Honor include paths explicitly set by this workspace.

@@ -23,6 +23,8 @@
 
 STC助手是为 STC8 和 STC32 开发者打造的社区扩展。支持 **Windows x64 · VS Code 1.106+**。开发板接上电脑之前，就能写代码、生成外设配置、检查语法和编译 HEX。
 
+从 2.17.3 或更早版本切换，请先[禁用旧版并迁移本机资源](BUILD.md#从旧版升级)。新版发布者为 **lidranger**。
+
 1. **安装扩展**　[下载 STC-Assistant.vsix](https://github.com/cptzs/vscode-stc-assistant/releases/latest/download/STC-Assistant.vsix)。按 `Ctrl+Shift+X`，在扩展面板右上角选 **… → 从 VSIX 安装**，选择刚下载的文件。也可查看[版本说明和校验文件](https://github.com/cptzs/vscode-stc-assistant/releases/latest)。
 2. **检查本机**　按 `Ctrl+Shift+P`，运行 **STC助手：检查并部署官方资源**。首次打开受信任的 STC 工程时也会提示缺失项。检查本机无需联网。
 3. **补齐缺失项**　阅读并勾选使用确认，点击 **下载并部署**。资源页只列 **STC251-CLI** 和 **STC芯片头文件库** 两项。扩展从 STC 官方站点自动获取缺失内容，完成校验和试编译。已有资源会复用，全部就绪后可以断网开发。

@@ -183,7 +183,7 @@ async function perform(root,item,action,ready=()=>true,prompt=v.window){
 }
 function attach(ctx,dirs,ui,out,refresh){
   let working=false;
-  for(const action of Object.keys(kinds))ctx.subscriptions.push(v.commands.registerCommand('stcClass.tree.'+action,async node=>{
+  for(const action of Object.keys(kinds))ctx.subscriptions.push(v.commands.registerCommand('stcAssistant.tree.'+action,async node=>{
     const root=dirs().find(d=>d===node?.projectDir);
     const ready=()=>!!root&&dirs().includes(root)&&!ui.busy();
     if(!ready()||working){v.window.showWarningMessage('请在空闲时从项目文件树选择操作。');return;}

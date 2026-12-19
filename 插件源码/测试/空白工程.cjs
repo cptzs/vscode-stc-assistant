@@ -10,7 +10,7 @@ const manager=require('../management');Module._load=load;
 const base=fs.mkdtempSync(path.join(os.tmpdir(),'stc-blank-'));
 (async()=>{
 const cli=await dist.deploy(base,dist.readArchive(fs.readFileSync(path.resolve(__dirname,'..','offline',dist.nameFor(dist.pinned.version))),dist.pinned.version));
-let count=0;for(const [t,chip] of Object.entries(proj.devices))for(const kind of ['classroom','ide','aicube']){
+let count=0;for(const [t,chip] of Object.entries(proj.devices))for(const kind of ['modular','ide','aicube']){
   const dir=path.join(base,t+' '+kind);fs.mkdirSync(dir);
   await forms.create(dir,t,kind);
   const snap=await proj.snapshot(dir);

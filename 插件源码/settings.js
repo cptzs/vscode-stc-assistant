@@ -172,8 +172,8 @@ function create(ctx,out,ui,refresh,download){
       if(action==='synced'&&external&&external.stamp===m.stamp&&!busy){
         stamp=external.stamp;saved=external.config;external=undefined;notice='';return;
       }
-      if(action==='log')return v.commands.executeCommand('stcClass.log');
-      if(action==='stop'){if(taskId)await v.commands.executeCommand('stcClass.stop',taskId);return;}
+      if(action==='log')return v.commands.executeCommand('stcAssistant.log');
+      if(action==='stop'){if(taskId)await v.commands.executeCommand('stcAssistant.stop',taskId);return;}
       if(busy)return;
       if(action==='scan')return scan();
       busy=true;let message='',error=false;
@@ -201,7 +201,7 @@ function create(ctx,out,ui,refresh,download){
         if(action==='debug'){
           if(c.method!=='swd')throw Error('请先选择 SWD。');
           await save(c);
-          const r=await v.commands.executeCommand('stcClass.linkDebug',v.Uri.file(dir));
+          const r=await v.commands.executeCommand('stcAssistant.linkDebug',v.Uri.file(dir));
           message=r?'已开始源码调试，可按 Shift+F5 停止。':'调试未启动，请查看 STC 消息。';return;
         }
         if(c.method!=='swd')require('./isp-state').check();

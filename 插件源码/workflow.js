@@ -14,7 +14,7 @@ async function newProject(out,ui){
   const layout=await window.showQuickPick([
     {id:'ide',label:'STC IDE',description:p.devices[target]?.compatible?'按 v3 结构本地使用，网页版暂不支持编译此型号':'生成官方 v3 工程包和空循环 main.c'},
     {id:'aicube',label:'AiCube 源码目录',description:'Sources / inc / lib，图形配置由 AiCube 生成'},
-    {id:'classroom',label:'分模块工程',description:'src / include / drivers'}],{title:'选择工程结构 · 仅生成器件头文件引用与空循环'});
+    {id:'modular',label:'分模块工程',description:'src / include / drivers'}],{title:'选择工程结构 · 仅生成器件头文件引用与空循环'});
   if(!layout)return;
   const dest=await empty('选择或创建空文件夹，完成后在当前窗口打开');if(!dest)return;
   await forms.create(dest.fsPath,target,layout.id);
@@ -49,7 +49,7 @@ function attach(ctx,out,register,compile,ui,refresh,serial){
   let downloading=false,syncing;
   const base=ctx.globalStorageUri.fsPath;
   const home=path.join(base,'include');
-  const options=()=>workspace.getConfiguration('stcClass');
+  const options=()=>require('./upgrade').options(workspace);
   const runSync=async(manual=false)=>{
     if(syncing)return syncing;
     if(!manual&&(!options().get('autoHeaders',true)))return;
@@ -59,7 +59,7 @@ function attach(ctx,out,register,compile,ui,refresh,serial){
         out.appendLine('已校验并部署 STC芯片头文件库  '+version+'  '+home);
         if(manual)out.info('STC芯片头文件库已就绪，可在 include 行按 F12 查看。');
         return version;
-      }catch(e){out.appendLine('参考头文件同步失败，本地编译可继续使用内置定义。'+e.message);if(manual){out.info(e.message);await commands.executeCommand('stcClass.resources');}}
+      }catch(e){out.appendLine('参考头文件同步失败，本地编译可继续使用内置定义。'+e.message);if(manual){out.info(e.message);await commands.executeCommand('stcAssistant.resources');}}
     })();
     try{return await syncing;}finally{syncing=null;}
   };

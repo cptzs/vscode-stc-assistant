@@ -31,7 +31,7 @@ Module._load=load;
 
 async function test(){
   let prefs,writes=0;
-  const ctx={globalStorageUri:{fsPath:home},subscriptions:[],extension:{id:'mcu-classroom.stc-classroom'},
+  const ctx={globalStorageUri:{fsPath:home},subscriptions:[],extension:{id:'lidranger.stc-assistant'},
     globalState:{get:(key,fallback)=>prefs??fallback,update:async(key,value)=>{prefs=value;writes++;}}};
   for(const header of ['STC8A8K64D4.H','STC32G.H','STC32G144K246.H','stc_fixed.h','stc\\stc32g.h','STC/def.h']){
     assert(intel.usesTargetHeaders('  # include "'+header+'"'));
@@ -49,7 +49,7 @@ async function test(){
     paths[key]=['my-includes'];assert.equal(await check(),false);delete paths[key];
   }
   for(const [key,value] of [['C_Cpp.default.configurationProvider','other'],['C_Cpp.default.compileCommands',['db.json']],
-    ['stcClass.autoConfigureCpp',false],['C_Cpp.intelliSenseEngine','disabled']]){
+    ['stcAssistant.autoConfigureCpp',false],['C_Cpp.intelliSenseEngine','disabled']]){
     settings.set(key,value);assert.equal(await check(),false);settings.delete(key);
   }
   files.set(path.join(root,'.vscode','c_cpp_properties.json'),'{}');

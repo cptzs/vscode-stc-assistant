@@ -182,7 +182,7 @@ function create(ctx,post,visible){
       return;
     }
     if(name==='refresh'){if(!active)await read();}
-    if(name==='settings'&&dir&&!active)await v.commands.executeCommand('stcClass.downloadMode',v.Uri.file(dir));
+    if(name==='settings'&&dir&&!active)await v.commands.executeCommand('stcAssistant.downloadMode',v.Uri.file(dir));
   }
   const sub=v.window.onDidChangeWindowState(e=>{if(e.focused&&Date.now()-checked>3000)void scan(false);});
   const changed=isp.onChange(()=>{if(config&&config.method!=='swd'&&!active)select(dir,true);});

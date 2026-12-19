@@ -17,8 +17,8 @@ workflow.attach({globalStorageUri:{fsPath:temp},subscriptions:[]},{info:s=>messa
 Module._load=load;
 function fresh(name){const fsPath=path.join(temp,name);fs.mkdirSync(fsPath);return {scheme:'file',fsPath};}
 (async()=>{
-  for(target of Object.keys(p.devices))for(layout of ['classroom','ide','aicube']){
-    dest=fresh(target+' 教学 '+layout);
+  for(target of Object.keys(p.devices))for(layout of ['modular','ide','aicube']){
+    dest=fresh(target+' 工程 '+layout);
     await actions.newProject();
     assert.deepEqual(calls.splice(0),[['vscode.openFolder',dest,{forceReuseWindow:true}]]);
     const snap=await p.snapshot(dest.fsPath);
@@ -28,7 +28,7 @@ function fresh(name){const fsPath=path.join(temp,name);fs.mkdirSync(fsPath);retu
   await assert.rejects(actions.newProject());
   dest=undefined;await actions.newProject();
   dest=fresh('取消');layout=undefined;await actions.newProject();
-  layout='classroom';target=undefined;await actions.newProject();
+  layout='modular';target=undefined;await actions.newProject();
   assert.deepEqual(fs.readdirSync(dest.fsPath),[]);
   busy=true;target='STC8A8K64D4';await actions.newProject();
   assert(messages.at(-1).includes(dest.fsPath));assert.equal(calls.length,0);

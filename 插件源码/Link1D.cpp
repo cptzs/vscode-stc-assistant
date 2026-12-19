@@ -246,7 +246,7 @@ private:
     constexpr BYTE g144[]={22,24,40,45,48,49,51,55,60,64};
     const bool small=model->id==0xf7e3;
     const BYTE* mhz=small?g12:(model->id==0xf8d1?g144:f12);
-    const unsigned count=small?6:9; // Only within rated classroom profiles.
+    const unsigned count=small?6:9; // Only within supported device profiles.
     BYTE match=0;
     for(unsigned j=0;j<count;++j){
         const unsigned selected=small?(j<5?2u:3u):(j<2?1u:2u);
@@ -428,7 +428,7 @@ int wmain(int argc,wchar_t**argv){
             !wcscmp(argv[2],L"300")?2:!wcscmp(argv[2],L"100")?3:-1;
         require(index>=0,"speed");
         auto path=findLink();
-        File lease{list?nullptr:CreateMutexW(nullptr,TRUE,L"Local\\STCClassroomLink1D")};
+        File lease{list?nullptr:CreateMutexW(nullptr,TRUE,L"Local\\STCAssistantLink1D")};
         require(list || (lease.h!=nullptr && GetLastError()!=ERROR_ALREADY_EXISTS),"link-busy");
         File file{CreateFileW(path.c_str(),list?0:GENERIC_READ|GENERIC_WRITE,
             FILE_SHARE_READ|FILE_SHARE_WRITE,nullptr,OPEN_EXISTING,FILE_FLAG_OVERLAPPED,nullptr)};
