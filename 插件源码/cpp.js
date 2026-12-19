@@ -114,7 +114,23 @@ function create(ctx,locate){
     if(doc.languageId==='stc-c'||!supplied.has(p.key(doc.fileName)))return false;
     return v.workspace.getConfiguration('C_Cpp',doc.uri).get('intelliSenseEngine')!=='disabled';
   }
-  return {start,installed:!!extension,handles};
+  // A parent folder can contain unrelated projects. In auto mode give just
+  // the STC file its own language service instead of claiming the parent.
+  async function nestedDialect(doc,dir){
+    if(!extension||closed||supplied.has(p.key(doc.fileName)))return false;
+    const root=v.workspace.getWorkspaceFolder(doc.uri)?.uri;
+    if(!root||root.scheme!=='file'||p.key(root.fsPath)===p.key(dir))return false;
+    if(!v.workspace.getConfiguration('stcClass',doc.uri).get('autoConfigureCpp',true))return false;
+    const c=v.workspace.getConfiguration('C_Cpp',doc.uri);
+    // Desktop C/C++ headers in user settings do not configure an STC
+    // subproject. Honor include paths explicitly set by this workspace.
+    const includes=c.inspect('default.includePath');
+    if(c.get('intelliSenseEngine')==='disabled'||c.get('default.configurationProvider')||
+       [c.get('default.compileCommands'),includes?.workspaceValue,includes?.workspaceFolderValue].flat().some(Boolean))return false;
+    try{await fs.lstat(path.join(root.fsPath,'.vscode','c_cpp_properties.json'));return false;}
+    catch(err){return err.code==='ENOENT';}
+  }
+  return {start,installed:!!extension,handles,nestedDialect};
 }
 module.exports={create,view};
 

@@ -3,8 +3,19 @@ const v=require('vscode'),fs=require('node:fs/promises'),path=require('node:path
 const project=require('./project'),standard=require('./standard');
 const registers=new Map();
 const clean=text=>text.replace(/\/\*[\s\S]*?(?:\*\/|$)|\/\/[^\n]*|"(?:\\.|[^"\n\\])*"?|'(?:\\.|[^'\n\\])*'?/g,m=>m.replace(/[^\r\n]/g,' '));
-function needsDialect(text){
-  return /\b(?:__)?(?:sbit\s+\w+\s*=\s*[A-Za-z_]\w*\s*\^|interrupt\b\s*(?:\d+|[A-Za-z_]\w*)|_at_\s+\w+|using\s+\d+)/.test(clean(text));
+const targetHeaders=new Set(['stc_fixed.h','stc/def.h',...Object.values(project.devices).flatMap(({header})=>
+  [header.toLowerCase(),'stc/'+header.toLowerCase()])]);
+function usesTargetHeaders(text,masked=clean(text)){
+  // clean() masks comments and strings but preserves offsets. Read the
+  // actual filename only after locating a real #include directive.
+  for(const m of masked.matchAll(/^[ \t]*#[ \t]*include\b/gm)){
+    const arg=/^[ \t]*[<"]([^">\r\n]+)[">]/.exec(text.slice(m.index+m[0].length));
+    if(arg&&targetHeaders.has(project.key(arg[1])))return true;
+  }
+  return false;
+}
+function needsDialect(text,masked=clean(text)){
+  return /\b(?:__)?(?:sbit\s+\w+\s*=\s*[A-Za-z_]\w*\s*\^|interrupt\b\s*(?:\d+|[A-Za-z_]\w*)|_at_\s+\w+|using\s+\d+)/.test(masked);
 }
 function fast(text){
   const result=[],original=text.split(/\r?\n/);
@@ -160,4 +171,4 @@ function attach(ctx,selector,locate,snapshot,tips,cpp){
   }));
   return ()=>{registers.clear();invalidate?.();};
 }
-module.exports={clean,fast,needsDialect,parse,attach};
+module.exports={clean,fast,needsDialect,usesTargetHeaders,parse,attach};

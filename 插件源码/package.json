@@ -2,7 +2,7 @@
   "name": "stc-classroom",
   "displayName": "STC Assistant for VS Code",
   "description": "STC助手 · STC8 / STC32 离线开发",
-  "version": "2.17.1",
+  "version": "2.17.2",
   "icon": "icon.png",
   "publisher": "mcu-classroom",
   "license": "MIT",
@@ -128,7 +128,7 @@
             "dialect"
           ],
           "enumDescriptions": [
-            "保留 C/C++ 语言服务。遇到标准 C 无法表示的位别名或中断声明，在该文件使用 STC 语言服务。",
+            "普通文件保留 C/C++。位别名、中断声明以及未配置 C/C++ 的子工程中直接引用 STC 专用头文件的代码使用 STC C。",
             "始终保留原生 C/C++，同时使用 STC 实时诊断。其他扩展可能不识别全部 251 语法。",
             "对 STC 工程内的 C 和头文件使用 STC C 专用语言服务。"
           ],

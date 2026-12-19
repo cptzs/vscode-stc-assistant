@@ -287,9 +287,11 @@ function attach(context, tools, output, locate) {
     if(name!=='stc.json'){
       const mode=workspace.getConfiguration('stcClass',doc.uri).get('editorMode','auto');
       const native=doc.languageId==='c'||doc.languageId==='cpp';
-      // Keep ordinary documents in the host's C/C++ mode. Only select STC C
-      // when the standard parser cannot express this dialect's declaration.
-      const special=mode==='dialect'||mode==='auto'&&intel.needsDialect(doc.getText());
+      const text=mode==='auto'?doc.getText():'';
+      const masked=intel.clean(text);
+      const special=mode==='dialect'||mode==='auto'&&(intel.needsDialect(text,masked)||
+        (cpp.installed&&intel.usesTargetHeaders(text,masked)&&await cpp.nestedDialect(doc,dir)));
+      if(doc.isClosed||disposed||version!==doc.version||switching.has(key))return;
       let next;
       if(special&&(native||doc.languageId==='plaintext')){
         previous.set(key,native?doc.languageId:'c');next=id;
@@ -331,7 +333,9 @@ function attach(context, tools, output, locate) {
     }),
     workspace.onDidSaveTextDocument(doc=>track(doc,'save')),
     workspace.onDidChangeConfiguration(e=>{
-      if(e.affectsConfiguration('stcClass.check')||e.affectsConfiguration('stcClass.editorMode'))recheck();
+      if(e.affectsConfiguration('stcClass.check')||e.affectsConfiguration('stcClass.editorMode')||
+         e.affectsConfiguration('stcClass.autoConfigureCpp')||e.affectsConfiguration('C_Cpp.default')||
+         e.affectsConfiguration('C_Cpp.intelliSenseEngine'))recheck();
     }),
     workspace.onDidCloseTextDocument(doc=>{
       const key=keyOf(doc.fileName),dir=roots.get(key);

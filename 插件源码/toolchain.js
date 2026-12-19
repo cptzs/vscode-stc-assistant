@@ -19,6 +19,12 @@ function create(ctx,out,refresh){
     const active=prefs();
     const record=active.list.find(i=>i.sha256===active.selected);
     if(record && await dist.verified(describe(record),true))return describe(record);
+    // VS Code may lose the profile's version list while keeping globalStorage
+    // on disk. Recover only the known release, never an arbitrary directory.
+    if(!record&&!active.selected&&!active.list.length){
+      const cached=describe(dist.pinned);
+      if(await dist.verified(cached,true))return cached;
+    }
     if(!record && await dist.verified(legacy))return legacy;
   }
   async function activate(entry){
@@ -89,6 +95,10 @@ function create(ctx,out,refresh){
     if(operation){try{return await operation;}catch(e){if(!manual)return;}}
     let current=await running();
     if(current&&!current.legacy){
+      // Keep the read-only resource check side-effect free. Register the
+      // recovered entry only when the compiler is actually requested.
+      const known=prefs();
+      if(!known.selected&&!known.list.length&&current.sha256===dist.pinned.sha256)return activate(current);
       status.current=current;
       if(status.label!=='已就绪')set('已就绪',current.dir);
       return current;

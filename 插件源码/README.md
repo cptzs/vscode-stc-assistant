@@ -1,6 +1,6 @@
 # STC Assistant for VS Code
 
-**STC助手 2.17.1** · 为 STC8 和 STC32 个人开发提供工程管理、代码生成、编译下载、源码调试和串口收发。
+**STC助手 2.17.2** · 为 STC8 和 STC32 个人开发提供工程管理、代码生成、编译下载、源码调试和串口收发。
 
 [下载最新版 VSIX](https://github.com/cptzs/vscode-stc-assistant/releases/latest/download/STC-Assistant.vsix) · [安装指南](https://github.com/cptzs/vscode-stc-assistant/blob/main/BUILD.md) · [示例工程](https://github.com/cptzs/vscode-stc-assistant/tree/main/示例工程)
 
@@ -514,7 +514,7 @@ ISP 百分比使用下载器的阶段回调和已完成块数。100% 表示选�
 ### 语言模式与检查
 
 - 默认 `stcClass.editorMode` 为 `auto`。普通文件沿用 C/C++ 语言模式。已安装微软 C/C++ 扩展时，会向它提供当前工程的头文件路径、STC 关键字和寄存器声明。标准 C 无法表达的 `sbit LED=P1^0;` 或 `interrupt 1` 等声明会使该文件自动使用 STC C 专用服务。删除这类声明后会切回原模式。使用寄存器需先包含对应的芯片头文件。
-- 安装微软 C/C++ 时，直接打开含 stc.json 的工程目录，插件才会为该目录在 `.vscode/settings.json` 中指定 `C_Cpp.default.configurationProvider` 为 `mcu-classroom.stc-classroom`。这是为了让同时装有多种开发扩展的电脑也能选对工程路径。全局配置、已有配置提供程序、非空编译命令数据库设置和已有 c_cpp_properties.json 都会保留。打开混合工程的父目录时不会代选。若已有提供程序而微软扩展提示 1696，请核对其头文件路径。可参考 [微软 C/C++ 配置说明](https://code.visualstudio.com/docs/cpp/configure-intellisense#_configuration-providers)。
+- 安装微软 C/C++ 时，直接打开含 stc.json 的工程目录，插件才会为该目录在 `.vscode/settings.json` 中指定 `C_Cpp.default.configurationProvider` 为 `mcu-classroom.stc-classroom`。这是为了让同时装有多种开发扩展的电脑也能选对工程路径。全局配置、已有配置提供程序、非空编译命令数据库设置和已有 c_cpp_properties.json 都会保留。打开多工程父目录时，扩展保留父目录的设置。在自动模式下，若工作区未指定 C/C++ 包含路径或其他配置提供程序，直接引用芯片头文件或 `stc_fixed.h` 的文件会使用 STC C。显式选择 `native` 模式可以保留原生服务。若已有提供程序而微软扩展提示 1696，请核对其头文件路径。可参考 [微软 C/C++ 配置说明](https://code.visualstudio.com/docs/cpp/configure-intellisense#_configuration-providers)。
 - 如需自行管理，可关闭 `stcClass.autoConfigureCpp`。这个选项阻止新增设置，先前写入的配置可在当前工程设置中单独移除。
 - `native` 保留原生语言模式，微软扩展可能对部分 251 语法误报。`dialect` 在 STC 工程使用专用服务。不会关闭微软扩展或全局的错误提示。未安装微软扩展时，可离线使用 STC 的工程符号、寄存器、函数参数提示和编译器诊断。内置补全未覆盖完整的标准 C 类型推导和重构功能。
 
