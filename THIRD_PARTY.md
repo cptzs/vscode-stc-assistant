@@ -23,7 +23,7 @@
 
 [STC 官网另行提供的硬件运算库](https://stcai.com/khs)包括 MDU32、TFPU 和 DSP32。扩展没有捆绑或自动链接这些独立的 `.lib`。当前[工程导入](插件源码/project-items.js)只接受 `WC251LIB` 格式的静态库。
 
-[硬件加速](插件源码/README.md#硬件加速)由本项目的[编译适配代码](插件源码/arithmetic.cjs)和 [MDU16 指令生成代码](插件源码/mdu16.cjs)实现。扩展仅对摘要匹配的 0.93 工程编译进程启用适配，按芯片选择后端并统计最终汇编里的触发指令。适配代码随插件发布，官方编译脚本仍由用户通过资源页获取。
+[硬件加速](docs/editor.md#硬件加速)由本项目的[编译适配代码](插件源码/arithmetic.cjs)和 [MDU16 指令生成代码](插件源码/mdu16.cjs)实现。扩展仅对摘要匹配的 0.93 工程编译进程启用适配，按芯片选择后端并统计最终汇编里的触发指令。适配代码随插件发布，官方编译脚本仍由用户通过资源页获取。
 
 寄存器与操作数参考 [STC8A8K64D4 手册](https://stcmicro.com/datasheet/stc8a8k64d4-cn.pdf)第 25 章、[STC32F 手册](https://atta.szlcsc.com/upload/public/pdf/source/20230914/EE84BFAB73746799BFCD977324263BA5.pdf)第 35 章以及 [STC32G144K246 手册](https://atta.szlcsc.com/upload/public/pdf/source/20251231/A9928C8EF6FB79878CF35B472B5703E6.pdf)第 35、36 章。
 

@@ -1,6 +1,6 @@
 # 安装与配置 STC Assistant for VS Code
 
-[下载最新版 VSIX](https://github.com/cptzs/vscode-stc-assistant/releases/latest/download/STC-Assistant.vsix) · [所有版本](https://github.com/cptzs/vscode-stc-assistant/releases) · [使用手册](插件源码/README.md) · [源码构建](#源码构建)
+[下载最新版 VSIX](https://github.com/cptzs/vscode-stc-assistant/releases/latest/download/STC-Assistant.vsix) · [所有版本](https://github.com/cptzs/vscode-stc-assistant/releases) · [使用手册](docs/README.md) · [源码构建](#源码构建)
 
 ## 安装扩展
 
@@ -37,7 +37,7 @@
 
 `stdint.h` 和 `stdbool.h` 的兼容定义随插件安装。`string.h` 和 STC32 的 `math.h` 由编辑器提供补全，实际函数由官方 CLI 提供。常规 32 位整数乘、除、取余无需另外下载运算库。[查看各项来源和硬件加速库的区别](THIRD_PARTY.md#标准头文件与运算支持)。
 
-**工程管理 → 硬件加速** 会按型号启用支持的运算。打开[运算示例](运算示例)中对应芯片的目录，按 F7 查看生成的硬件指令。可关闭单项后重新编译对照。详见[硬件加速说明](插件源码/README.md#硬件加速)。
+**工程管理 → 硬件加速** 会按型号启用支持的运算。打开[运算示例](运算示例)中对应芯片的目录，按 F7 查看生成的硬件指令。可关闭单项后重新编译对照。详见[硬件加速说明](docs/editor.md#硬件加速)。
 
 如果配置中没有编译器登记，扩展会先核对已部署的 0.93 工程编译器和建库工具。两者的 SHA-256 都匹配后即可离线恢复。切换过的编译器版本优先保留。
 
@@ -83,4 +83,4 @@ node '.\插件源码\测试\硬件加速.cjs' 'D:\STC-Assets\CLI-0.93'
 
 ## 版本发布
 
-推送与 `插件源码\package.json` 版本一致的正式标签（如 `v2.17.2`）后，[GitHub Actions](.github/workflows/release.yml) 会在 Windows 上构建插件，运行测试，检查包内清单并生成 SHA-256 校验文件。发布附件使用固定文件名，首页的下载链接指向最新正式版。
+推送与 `插件源码\package.json` 版本一致的正式标签（如 `v2.17.3`）后，[GitHub Actions](.github/workflows/release.yml) 会在 Windows 上构建插件，运行测试，检查包内清单并生成 SHA-256 校验文件。发布附件使用固定文件名，首页的下载链接指向最新正式版。

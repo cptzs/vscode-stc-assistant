@@ -10,7 +10,7 @@
 <p align="center">
   <a href="https://github.com/cptzs/vscode-stc-assistant/releases/latest/download/STC-Assistant.vsix"><strong>下载最新版 VSIX ↓</strong></a>　·　
   <a href="BUILD.md">安装与配置</a>　·　
-  <a href="插件源码/README.md">使用手册</a>　·　
+  <a href="docs/README.md">使用手册</a>　·　
   <a href="示例工程">示例工程</a>　·　
   <a href="https://github.com/cptzs/vscode-stc-assistant/issues">反馈问题</a>
 </p>
@@ -66,7 +66,7 @@ STC助手是为 STC8 和 STC32 开发者打造的社区扩展。支持 **Windows
   </tr>
 </table>
 
-**代码生成**按工程芯片提供软件延时、GPIO、定时器、ADC、PWM、串口、SPI。已有工程可只复制函数片段，新模块可分别复制 `.c` 和 `.h`。**STC C** 支持 `bit`、`sbit` 等关键字、主题语义高亮、实时诊断和寄存器定义跳转。
+[**代码生成**](docs/codegen.md)按工程芯片提供软件延时、GPIO、定时器、ADC、PWM、串口、SPI。已有工程可只复制函数片段，新模块可分别复制 `.c` 和 `.h`。[**STC C**](docs/editor.md) 支持 `bit`、`sbit` 等关键字、主题语义高亮、实时诊断和寄存器定义跳转。
 
 <details>
 <summary><strong>串口助手实板记录 · STC8A8K64D4 / UART1 / 230400 bps</strong></summary>
@@ -99,7 +99,7 @@ STC251-CLI 0.93 缺少 F12K54 原生目标，扩展借用 G12K128 的编译配�
 | [STC32G12K128](运算示例/STC32G12K128) | MDU32 | 软件库 |
 | [STC32G144K246](运算示例/STC32G144K246) | DSP32 | TFPU |
 
-适配官方 CLI 0.93。已核对编译产物并做指令模拟，实际速度和数值误差需在目标板验证。[查看开关、类型转换和中断注意事项](插件源码/README.md#硬件加速)。
+适配官方 CLI 0.93。已核对编译产物并做指令模拟，实际速度和数值误差需在目标板验证。[查看开关、类型转换和中断注意事项](docs/editor.md#硬件加速)。
 
 ## 参与开发
 
