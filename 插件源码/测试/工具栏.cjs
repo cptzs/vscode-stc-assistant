@@ -21,13 +21,19 @@ const update=async test=>{
 };
 const task=async key=>{const n=state.revision;dispatch({action:key,revision:n});await update(()=>state.revision>n&&state.enabled.includes("project"));};
 (async()=>{
- const bar=attach(context,{status:{label:'已就绪',current:{version:'0.93'}}},()=>dirs,{appendLine:console.error},{busy:()=>busy,state:()=>op});
+ const resources={state:{needed:true},suggest:async()=>{}};
+ const bar=attach(context,{status:{label:'已就绪',current:{version:'0.93'}}},()=>dirs,{appendLine:console.error},{busy:()=>busy,state:()=>op},resources);
  assert.equal(actions.length,11);
  assert(actions.includes('generateCode')&&actions.includes('downloadMode')&&actions.includes('serialMonitor'));
  provider.resolveWebviewView({visible:true,onDidChangeVisibility:()=>disposable,onDidDispose:()=>disposable,
   webview:{postMessage:async s=>{state=s;},onDidReceiveMessage(fn){dispatch=fn;return disposable;}}});
  await update(()=>state);
  assert(!state.enabled.includes('build'));assert(state.enabled.includes('newProject')&&state.enabled.includes('import'));
+ assert(state.enabled.includes('resources'));assert.equal(state.status,'部署官方资源');
+ dispatch({action:'resources',revision:state.revision});
+ await update(()=>calls.length&&state.enabled.includes('resources'));
+ assert.deepEqual(calls.at(-1),['stcAssistant.resources']);
+ resources.state={needed:false};
  dirs=[f,a];bar.select(f);await update(()=>state.target==='STC32F12K54');
  const last=state.revision;
  for(const key of actions){

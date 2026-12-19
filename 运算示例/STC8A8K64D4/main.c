@@ -11,10 +11,17 @@ volatile int16_t sineQ15;
 
 void main(void)
 {
-    value = a * b + a / b + a % b;
-    product = (uint32_t)x * y;   // 18000000
-    quotient = a / y;            // 411
-    remainder = x % y;           // 0
+    // 每个 volatile 除数只读取一次，保证判零和运算使用同一个值。
+    uint32_t divisor32 = b;
+    uint16_t divisor16 = y;
+    if (divisor32 != 0UL) {
+        value = a * divisor32 + a / divisor32 + a % divisor32;
+    }
+    product = (uint32_t)x * divisor16;   // 18000000
+    if (divisor16 != 0u) {
+        quotient = a / divisor16;        // 411
+        remainder = x % divisor16;       // 0
+    }
     rootResult = stc_isqrt32(256UL);   // 16
     sineQ15 = stc_sin_q15(30u);       // 约 16384
     for (;;) {}

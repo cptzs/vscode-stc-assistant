@@ -18,7 +18,7 @@ function snapshot(dir) {
   });
 }
 
-function collect(dir, snap, raw, error, memory) {
+function collect(dir, snap, raw, error, memory, notices=[]) {
   const entries = new Map();
   const files = new Map(snap.files.map(f=>[keyOf(f.path),f]));
   const first = snap.files[0];
@@ -72,9 +72,17 @@ function collect(dir, snap, raw, error, memory) {
     const warn = raw.split(/^告警 \d+ 条[:：]\s*$/m)[1]?.split(/^提示 \d+ 条/m)[0] || '';
     for (const w of warn.split(/\r?\n/).filter(s=>s.includes('⚠'))) {
       const msg = w.replace(/^[\s⚠️]+/u,'').trim();
-      const loc = /(?:(\S+\.[ch])\s+)?第\s*(\d+)\s*行/.exec(msg);
-      const file = loc?.[1] ? files.get(project.key(loc[1])) : first;
-      if (file) push(file,Number(loc?.[2] || 1),0,msg,v.DiagnosticSeverity.Warning);
+      // CLI 0.93 also reports whole-program warnings, even for guarded divisions.
+      // Keep them in the build card without inventing a source location.
+      const loc = /^(?:(.+?\.[ch])\s+)?第\s*(\d+)\s*行/i.exec(msg);
+      const file = loc?.[1] ? files.get(project.key(loc[1])) : snap.config.sources.length===1 && first;
+      const line = Number(loc?.[2]);
+      if (file && line>0 && line<=file.content.split(/\r?\n/).length) {
+        push(file,line,0,msg,v.DiagnosticSeverity.Warning);
+      } else {
+        const summary=/^运行期除法\/取模（(\d+)\s*处）的除数可能为 0/.exec(msg);
+        notices.push(summary?'有 '+summary[1]+' 处运行时除法或取余。请确认除数非零，已判零的代码也可能收到此提醒。':msg);
+      }
     }
     for (const msg of memory.warnings) {
       const line = cfg.content.split(/\r?\n/).findIndex(s=>s.includes('"'+msg.split(' ')[0].toLowerCase()+'"')) + 1;
@@ -214,9 +222,10 @@ function attach(context, tools, output, locate) {
         const m=result.memory;
         if(publish||live())output.usage(dir,result,publish);
         if (live()) {
-          const entries=collect(dir,snap,raw,null,m);
+          const notices=[];
+          const entries=collect(dir,snap,raw,null,m,notices);
           replace(s,entries);verdict(dir,entries);
-          if(manual)output.problems(entries);
+          if(manual)output.problems(entries,notices);
           s.status=(m.warnings.length?'$(warning) ':'$(check) ')+'ROM '+m.usage.rom+' B   '+(snap.config.chip.edata?'EDATA '+m.usage.edata+' B   ':'')+'XDATA '+m.usage.xdata+' B';
           s.detail=m.text+'\n点击查看各存储区的占用';
           display();
@@ -404,4 +413,4 @@ function attach(context, tools, output, locate) {
   return {run,recheck,backend,resourcesChanged(){refreshHeaders();backend();recheck();}};
 }
 
-module.exports={attach,snapshot};
+module.exports={attach,snapshot,collect};

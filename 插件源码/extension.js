@@ -44,10 +44,10 @@ async function activate(ctx){
   let dirs=[],refresh=()=>{},disposed=false,rescanTimer,activeToken=0;
   const tools=require('./toolchain').create(ctx,output,()=>refresh());
   const support=language.attach(ctx,tools,output,locate);
-  const toolbar=require('./toolbar').attach(ctx,tools,()=>dirs,output,ui);
   const resources=require('./resource-panel').attach(ctx,tools,ui,output,()=>{
     support.resourcesChanged();refresh();
-  });
+  },()=>refresh());
+  const toolbar=require('./toolbar').attach(ctx,tools,()=>dirs,output,ui,resources);
   ui.onChange(toolbar.update);
   let files=()=>{};
   refresh=()=>{if(!disposed){files();toolbar.update();}};
@@ -77,8 +77,12 @@ async function activate(ctx){
       support.backend();
       await tools.start();
       if(!disposed&&tools.status.current)await syncHeaders();
-      if(!disposed){support.recheck();void resources.suggest().catch(e=>output.appendLine(e.message));}
+      if(!disposed)support.recheck();
     }
+    // Empty windows can set up before creating a project. Leave unrelated
+    // workspaces alone until the user explicitly opens the STC toolbar.
+    if(!disposed&&(dirs.length||!workspace.workspaceFolders?.length))
+      void resources.suggest().catch(e=>output.appendLine(e.message));
   }
   function update(){
     clearTimeout(rescanTimer);

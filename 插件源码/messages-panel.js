@@ -303,6 +303,7 @@ function client(){
     el(a,'div','desc',m.text||'准备中');
     if(m.note&&m.note!==m.text)el(a,'div','sub',m.note);
     if(m.error&&!m.problems.some(p=>!p.warning))el(a,'div','err',m.error);
+    for(const text of m.notices||[])el(a,'div','issue warn',text);
     m.problems.forEach((p,index)=>{
       const b=el(a,'button',p.warning?'issue warn':'issue');
       el(b,'strong','',p.file+' · 第 '+p.line+' 行');b.append(p.message);b.title='打开对应代码';

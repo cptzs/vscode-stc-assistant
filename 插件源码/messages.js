@@ -67,10 +67,11 @@ function create(ctx){
     if(result.mapError)active.note='源码调试信息不可用。'+result.mapError;
     schedule();
   }
-  function problems(entries){
+  function problems(entries,notices=[]){
     if(!active?.dir)return;
     const list=entries.flatMap(([uri,rows])=>rows.map(d=>({uri,range:d.range,message:d.message,warning:d.severity!==v.DiagnosticSeverity.Error}))).slice(0,32);
     locations.set(active.id,list);
+    active.notices=notices.slice(0,16).map(s=>s.slice(0,600));
     active.problems=list.map(d=>({file:path.relative(active.dir,d.uri.fsPath).replaceAll('\\','/'),line:d.range.start.line+1,message:d.message.slice(0,600),warning:d.warning}));
     schedule();
   }

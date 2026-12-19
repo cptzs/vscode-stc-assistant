@@ -45,5 +45,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $notes = 'Windows x64 · VS Code 1.106+。新版扩展标识为 `lidranger.stc-assistant`。从 2.17.3 或更早版本升级时，请[先禁用旧版并迁移本机资源](https://github.com/cptzs/vscode-stc-assistant/blob/main/BUILD.md#从旧版升级)。安装下方 STC-Assistant.vsix 后运行「STC助手：检查并部署官方资源」。缺失项需阅读并勾选个人学习或兴趣开发用途确认后再下载。详见[安装指南](https://github.com/cptzs/vscode-stc-assistant/blob/main/BUILD.md)。'
+          $notes = 'Windows x64 · VS Code 1.106+。新版扩展标识为 `lidranger.stc-assistant`。从 2.17.3 或更早版本升级时，请[先禁用旧版并迁移本机资源](https://github.com/cptzs/vscode-stc-assistant/blob/main/BUILD.md#从旧版升级)。安装下方 STC-Assistant.vsix 后打开左侧 STC助手。首次缺少资源时会自动打开「配置开发环境」，也可点击工具栏底部的「部署官方资源」。缺失项需阅读并勾选个人学习或兴趣开发用途确认后再下载。详见[安装指南](https://github.com/cptzs/vscode-stc-assistant/blob/main/BUILD.md)。'
           gh release create $env:GITHUB_REF_NAME '.\STC-Assistant.vsix' '.\STC-Assistant.vsix.sha256' --verify-tag --latest --title "STC Assistant for VS Code $env:GITHUB_REF_NAME" --notes $notes

@@ -2,7 +2,7 @@
   "name": "stc-assistant",
   "displayName": "STC Assistant for VS Code",
   "description": "STC助手 · STC8 / STC32 工程管理、代码生成、编译下载与源码调试",
-  "version": "2.18.0",
+  "version": "2.19.0",
   "icon": "icon.png",
   "publisher": "lidranger",
   "license": "MIT",
@@ -20,6 +20,7 @@
     "workspace"
   ],
   "activationEvents": [
+    "onStartupFinished",
     "workspaceContains:**/stc.json",
     "onLanguage:c",
     "onLanguage:cpp",

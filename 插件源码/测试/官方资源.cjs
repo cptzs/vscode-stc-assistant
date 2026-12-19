@@ -42,6 +42,7 @@ async function main(){
   assert.equal(node('go').disabled,true);
   reply('ready');
   assert.equal(node('go').hidden,true);assert.equal(node('terms').hidden,true);
+  assert.equal(node('create').hidden,false);node('create').onclick();assert.equal(messages.at(-1).action,'create');
   assert.throws(()=>src.attachment('<a href="https://invalid.example/forum.php?mod=attachment&amp;aid=x">STC251-CLI-0.93.zip</a>'));
   const entry='<a href="forum.php?mod=attachment&amp;aid=123"><img src="a"> 附件：STC251-CLI-0.93.zip (4.07 MB)</a>';
   assert.equal(src.attachment(entry),'https://www.stcaimcu.com/forum.php?mod=attachment&aid=123');

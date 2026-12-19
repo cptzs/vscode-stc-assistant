@@ -73,6 +73,10 @@ function html(){
  footer{display:flex;align-items:center;gap:5px;padding-top:5px;font-size:12px;color:var(--muted)}
  #compiler,#log{display:flex;align-items:center;gap:6px;padding:3px 5px}
  #compiler i{border-radius:50%;width:7px;height:7px;flex:none;background:currentColor}
+ #compiler:not(.needed) svg,#compiler.needed i{display:none}
+ #compiler.needed{background:var(--vscode-button-background);color:var(--vscode-button-foreground);padding:5px 9px}
+ #compiler.needed:hover{background:var(--vscode-button-hoverBackground)}
+ #compiler svg{width:15px;height:15px}
  #compiler.ready i{background:var(--vscode-testing-iconPassed,var(--vscode-charts-green))}
  #log{margin-left:auto;white-space:nowrap;flex:none}
  #log svg{height:15px;width:15px}
@@ -94,7 +98,7 @@ function html(){
  <div class="head"><button id="project" data-action="project" disabled><span id="target">STC</span><span id="port"></span><svg viewBox="0 0 16 16"><path d="m4 6 4 4 4-4"/></svg></button><button id="stop" data-action="stop" hidden disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5Z"/></svg><span id="stopLabel">停止</span></button></div>
  `+icons+String.raw`
  <footer>
- <button id="compiler" data-action="install" disabled><i></i><span id="status" role="status">编译器</span></button>
+ <button id="compiler" data-action="resources" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M3 15v5h18v-5"/></svg><i></i><span id="status" role="status">检查官方资源</span></button>
  <button id="log" data-action="log" title="打开右侧 STC 消息" aria-label="打开 STC 消息" disabled><svg viewBox="0 0 18 18"><path d="M2 3h14v10H8l-4 3v-3H2Z M5 6h8 M5 9h5"/></svg><span>消息</span></button>
  </footer></main>`+'<script nonce="'+nonce+'">'+String.raw`
  const vscode=acquireVsCodeApi(),get=id=>document.getElementById(id);
@@ -114,11 +118,12 @@ function html(){
    get('target').textContent=s.target;get('port').textContent=s.port;
    get('status').textContent=s.status;
    get('compiler').classList.toggle('ready',s.ready);
+   get('compiler').classList.toggle('needed',s.needed);
    for(const b of buttons){
      const key=b.dataset.action;
      b.disabled=!s.enabled.includes(key);
      b.title=s.tips[key]||b.dataset.tip;
-     if(key==='project'||key==='install'||key==='stop')b.setAttribute('aria-label',b.title);
+     if(key==='project'||key==='resources'||key==='stop')b.setAttribute('aria-label',b.title);
    }
  });
  vscode.postMessage({action:'ready'});

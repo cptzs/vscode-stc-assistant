@@ -2,7 +2,7 @@
 const v=require('vscode'),path=require('node:path'),fs=require('node:fs/promises');
 const p=require('./project'),flash=require('./flash'),layout=require('./layout');
 const {html,actions}=require('./toolbar-panel');
-const standalone=new Set(['install','log','import','newProject','serialMonitor','generateCode']);
+const standalone=new Set(['resources','log','import','newProject','serialMonitor','generateCode']);
 const permitted=new Set([...actions,...standalone,'project','stop']);
 async function describe(dir){
   if(!dir)return {};
@@ -13,7 +13,7 @@ async function describe(dir){
   const port=!cfg?'检查下载配置':cfg.method==='swd'?'SWD '+cfg.swdKHz+' kHz':cfg.method==='usb'?'USB HID':cfg.port||'未选串口';
   return {target,name:typeof name==="string"&&name||path.basename(dir),port,valid:true,ispUnavailable:cfg?.method==='swd'?'':require('./isp-state').notice()};
 }
-function attach(ctx,tools,dirs,output,ui){
+function attach(ctx,tools,dirs,output,ui,resources){
   const compactKey='stcAssistant.iconsOnly';
   let view,selected,disposed=false,generation=0,revision=0,last,executing='';
   const current=()=>{
@@ -28,7 +28,7 @@ function attach(ctx,tools,dirs,output,ui){
     const op=ui.state?.();
     const debugging=!!op?.debug||v.debug.activeDebugSession?.type==='stc-link1d';
     const tips={project:dir?(multi?'选择工程\n':'')+dir+'\n'+info.target+' · '+info.port:'选择要操作的 STC 工程',
-      install:'管理编译器和官方资源 · '+tools.status.label};
+      resources:'检查并部署官方资源 · '+tools.status.label};
     if(op)tips.stop=op.stopping?'等待当前任务安全结束':'停止'+op.title+'  ·  Shift+F5';
     const enabled=[];
     for(const key of permitted){
@@ -44,12 +44,12 @@ function attach(ctx,tools,dirs,output,ui){
       if(debugging&&['linkDebug','flash','downloadMode'].includes(key)){tips[key]='请先结束 Link1D 调试';continue;}
       enabled.push(key);
     }
-    const s=tools.status;
+    const s=tools.status,setup=resources?.state||{},version=s.current?.version||setup.version;
     const state={type:'state',revision:++revision,enabled,tips,op,
       target:dir?(multi?info.name:info.target):multi?'选择工程':'尚未打开工程',
       port:dir?(multi&&p.key(info.name)!==p.key(info.target)?info.target:info.port):'',
-      status:s.available?'可更新 '+s.available.version:(s.current?'CLI '+s.current.version+' · ':'')+s.label,
-      ready:!!s.current,compact:ctx.globalState.get(compactKey,false)};
+      status:setup.needed?'部署官方资源':s.available?'可更新 '+s.available.version:version?'CLI '+version+' · 官方资源':'检查官方资源',
+      needed:!!setup.needed,ready:setup.needed===false||(!setup.needed&&!!version),compact:ctx.globalState.get(compactKey,false)};
     last={state,dir};
     await view.webview.postMessage(state);
   }
@@ -98,12 +98,16 @@ function attach(ctx,tools,dirs,output,ui){
       const receive=web.onDidReceiveMessage(m=>{
         if(view===next)void dispatch(m).catch(e=>v.window.showErrorMessage('STC助手  '+e.message));
       });
-      const visible=next.onDidChangeVisibility(update);
+      const show=()=>{
+        update();
+        if(next.visible&&resources)void resources.suggest().catch(e=>output.appendLine(e.message));
+      };
+      const visible=next.onDidChangeVisibility(show);
       next.onDidDispose(()=>{
         receive.dispose();visible.dispose();
         if(view===next){view=undefined;last=undefined;generation++;}
       });
-      web.html=html();update();
+      web.html=html();show();
     }
   };
   ctx.subscriptions.push(v.window.registerWebviewViewProvider('stcAssistant.toolbar',provider),
