@@ -58,7 +58,8 @@ function metrics(target,memory){
   const rows=['rom','edata','xdata'].filter(k=>chip[k]).map(k=>{
     const key=k.toUpperCase(),limit=chip.compatible?Math.min(chip[k],devices[chip.compatible][k]):chip[k];
     const tip=k==='rom'?'程序区容量。实际可烧写范围还受 EEPROM 和预留区影响。':
-      k==='xdata'?'扩展 RAM。普通变量可能分配在片内的其他区域。':
+      k==='xdata'?(chip.edata?'扩展 RAM。普通变量可能分配在片内的其他区域。':
+        '扩展 RAM。STC 0.93 优先将普通标量分配到 DATA、IDATA。数组和取址对象不会自动转入 XDATA，可显式声明 uint8_t xdata buf[64]。'):
       '从 0100H 起的 EDATA 静态分配，分母为编译范围。低 256 B 和栈也在 EDATA 内，不能把各项容量相加。'+
       (limit<chip.edata?'芯片有 '+chip.edata+' B，当前兼容编译限 '+limit+' B。':'');
     return {key,used:memory.usage[k],limit,tip,warning:memory.warnings.some(s=>s.startsWith(key+' '))};

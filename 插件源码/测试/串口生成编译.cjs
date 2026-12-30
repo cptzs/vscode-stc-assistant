@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),assert=require('node:assert/strict');
-const mod=n=>require(path.join(__dirname,'..',n)),p=mod('project'),dist=mod('distribution'),cc=mod('compiler'),g=mod('generator');
+const mod=n=>require(path.join(__dirname,'..',n)),p=mod('project'),cc=mod('compiler'),g=mod('generator');
 const lab=fs.mkdtempSync(path.join(os.tmpdir(),'stc-uart-'));
 const exhaustive=process.argv.includes('--all');
 const latest=process.argv.includes('--smoke');
@@ -13,7 +13,7 @@ function bytes(s){
  return m;
 }
 (async()=>{
- const cli=await dist.deploy(lab,dist.readArchive(fs.readFileSync(path.join(__dirname,'..','offline',dist.nameFor(dist.pinned.version))),dist.pinned.version));
+ const cli=await require('./生成测试工具.cjs').compiler(lab);
  const failures=[];let count=0;
  console.log('Test root',lab);
  for(const target of Object.keys(p.devices)){

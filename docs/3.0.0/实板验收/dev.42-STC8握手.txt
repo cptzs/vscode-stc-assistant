@@ -1,0 +1,1040 @@
+检查 HEX 地址、校验和及容量
+Intel HEX: valid; 188 data bytes
+  0x00000000-0x000000BB : 188 bytes
+Address map: 16-bit linear; target capacity/options still require validation
+Offline inspection only; no device enumerated, opened, reset or written
+
+
+请等待串口握手，按开发板说明冷启动目标板。
+
+等待 COM3 握手，请按板卡说明冷启动
+设备       : COM3
+传输方式   : 串口
+固件       : 4770e5f75c02a43cb179821be2e583a7893e86e387e0041d72d32cf35db7560c.hex（188 字节，地址 0x0000-0x00BB）
+波特率     : 115200
+
+[1/7] 握手（等待芯片应答）...
+
+STC_UART t=170822281 line_check stage=open-verify parity=0 fParity=0 baud=2400 expectedBaud=2400 bits=8 stop=0 result=ok
+
+STC_UART t=170822281 purge_rx=0 purge_tx=0 errors=0 queried=1
+
+[burn] 自动复位脉冲 DTR 250ms
+
+STC_UART t=170822562 purge_rx=0 purge_tx=0 errors=0 queried=1
+
+[burn] 第 1 轮握手...
+STC_UART t=170826786 wake_tx=1
+
+STC_UART t=170826976 wake_tx=2
+
+STC_UART t=170827167 wake_tx=3
+
+STC_UART t=170827359 wake_tx=4
+
+STC_UART t=170827542 wake_tx=5
+
+STC_UART t=170827734 wake_tx=6
+
+STC_UART t=170827915 wake_tx=7
+
+STC_UART t=170828103 wake_tx=8
+
+STC_UART t=170828290 wake_tx=9
+
+STC_UART t=170828470 wake_tx=10
+
+STC_UART t=170828652 wake_tx=11
+
+STC_UART t=170828839 wake_tx=12
+
+STC_UART t=170829027 wake_tx=13
+
+STC_UART t=170829218 wake_tx=14
+
+STC_UART t=170829406 wake_tx=15
+
+STC_UART t=170829587 wake_tx=16
+
+STC_UART t=170829768 wake_tx=17
+
+STC_UART t=170829960 wake_tx=18
+
+STC_UART t=170830140 wake_tx=19
+
+STC_UART t=170830327 wake_tx=20
+
+STC_UART event=RESET_ALLOWED round=1 pulse=20 t=170830520
+[burn] 第 1 轮: 已 pulse 20/200
+
+STC_UART t=170830520 wake_tx=21
+
+STC_UART t=170830709 wake_tx=22
+
+STC_UART t=170830891 wake_tx=23
+
+STC_UART t=170831074 wake_tx=24
+
+STC_UART t=170831255 wake_tx=25
+
+STC_UART t=170831444 wake_tx=26
+
+STC_UART t=170831627 wake_tx=27
+
+STC_UART t=170831807 wake_tx=28
+
+STC_UART t=170832000 wake_tx=29
+
+STC_UART t=170832187 wake_tx=30
+
+STC_UART t=170832377 wake_tx=31
+
+STC_UART t=170832569 wake_tx=32
+
+STC_UART t=170832756 wake_tx=33
+
+STC_UART t=170832940 wake_tx=34
+
+STC_UART t=170833121 wake_tx=35
+
+STC_UART t=170833314 wake_tx=36
+
+STC_UART t=170833504 wake_tx=37
+
+STC_UART t=170833687 wake_tx=38
+
+STC_UART t=170833868 wake_tx=39
+
+STC_UART t=170834058 wake_tx=40
+
+[burn] 第 1 轮: 已 pulse 40/200
+
+STC_UART t=170834251 wake_tx=41
+
+STC_UART t=170834443 wake_tx=42
+
+STC_UART t=170834625 wake_tx=43
+
+STC_UART t=170834806 wake_tx=44
+
+STC_UART t=170834996 wake_tx=45
+
+STC_UART t=170835177 wake_tx=46
+
+STC_UART t=170835369 wake_tx=47
+
+STC_UART t=170835554 wake_tx=48
+
+STC_UART t=170835739 wake_tx=49
+
+STC_UART t=170835925 wake_tx=50
+
+STC_UART t=170836116 wake_tx=51
+
+STC_UART t=170836306 wake_tx=52
+
+STC_UART t=170836490 wake_tx=53
+
+STC_UART t=170836674 wake_tx=54
+
+STC_UART t=170836854 wake_tx=55
+
+STC_UART t=170837043 wake_tx=56
+
+STC_UART t=170837224 wake_tx=57
+
+STC_UART t=170837412 wake_tx=58
+
+STC_UART t=170837597 wake_tx=59
+
+STC_UART t=170837785 wake_tx=60
+
+[burn] 第 1 轮: 已 pulse 60/200
+
+STC_UART t=170837973 wake_tx=61
+
+STC_UART t=170838164 wake_tx=62
+
+STC_UART t=170838355 wake_tx=63
+
+STC_UART t=170838541 wake_tx=64
+
+STC_UART t=170838729 wake_tx=65
+
+STC_UART t=170838922 wake_tx=66
+
+STC_UART t=170839104 wake_tx=67
+
+STC_UART t=170839293 wake_tx=68
+
+STC_UART t=170839474 wake_tx=69
+
+STC_UART t=170839662 wake_tx=70
+
+STC_UART t=170839847 wake_tx=71
+
+STC_UART t=170840028 wake_tx=72
+
+STC_UART t=170840213 wake_tx=73
+
+STC_UART t=170840394 wake_tx=74
+
+STC_UART t=170840584 wake_tx=75
+
+STC_UART t=170840772 wake_tx=76
+
+STC_UART t=170840955 wake_tx=77
+
+STC_UART t=170841147 wake_tx=78
+
+STC_UART t=170841337 wake_tx=79
+
+STC_UART t=170841524 wake_tx=80
+
+[burn] 第 1 轮: 已 pulse 80/200
+
+STC_UART t=170841706 wake_tx=81
+
+STC_UART t=170841888 wake_tx=82
+
+STC_UART t=170842076 wake_tx=83
+
+STC_UART t=170842265 wake_tx=84
+
+STC_UART t=170842455 wake_tx=85
+
+STC_UART t=170842639 wake_tx=86
+
+STC_UART t=170842824 wake_tx=87
+
+STC_UART t=170843007 wake_tx=88
+
+STC_UART t=170843201 wake_tx=89
+
+STC_UART t=170843388 wake_tx=90
+
+STC_UART t=170843574 wake_tx=91
+
+STC_UART t=170843756 wake_tx=92
+
+STC_UART t=170843936 wake_tx=93
+
+STC_UART t=170844118 wake_tx=94
+
+STC_UART t=170844302 wake_tx=95
+
+STC_UART t=170844488 wake_tx=96
+
+STC_UART t=170844678 wake_tx=97
+
+STC_UART t=170844871 wake_tx=98
+
+STC_UART t=170845056 wake_tx=99
+
+STC_UART t=170845238 wake_tx=100
+
+[burn] 第 1 轮: 已 pulse 100/200
+
+STC_UART t=170845422 wake_tx=101
+
+STC_UART t=170845603 wake_tx=102
+
+STC_UART t=170845788 wake_tx=103
+
+STC_UART t=170845975 wake_tx=104
+
+STC_UART t=170846161 wake_tx=105
+
+STC_UART t=170846343 wake_tx=106
+
+STC_UART t=170846529 wake_tx=107
+
+STC_UART t=170846720 wake_tx=108
+
+STC_UART t=170846904 wake_tx=109
+
+STC_UART t=170847089 wake_tx=110
+
+STC_UART t=170847289 wake_tx=111
+
+STC_UART t=170847472 wake_tx=112
+
+STC_UART t=170847653 wake_tx=113
+
+STC_UART t=170847833 wake_tx=114
+
+STC_UART t=170848025 wake_tx=115
+
+STC_UART t=170848205 wake_tx=116
+
+STC_UART t=170848391 wake_tx=117
+
+STC_UART t=170848582 wake_tx=118
+
+STC_UART t=170848766 wake_tx=119
+
+STC_UART t=170848959 wake_tx=120
+
+[burn] 第 1 轮: 已 pulse 120/200
+
+STC_UART t=170849144 wake_tx=121
+
+STC_UART t=170849337 wake_tx=122
+
+STC_UART t=170849520 wake_tx=123
+
+STC_UART t=170849708 wake_tx=124
+
+STC_UART t=170849893 wake_tx=125
+
+STC_UART t=170850073 wake_tx=126
+
+STC_UART t=170850260 wake_tx=127
+
+STC_UART t=170850442 wake_tx=128
+
+STC_UART t=170850622 wake_tx=129
+
+STC_UART t=170850816 wake_tx=130
+
+STC_UART t=170851006 wake_tx=131
+
+STC_UART t=170851193 wake_tx=132
+
+STC_UART t=170851384 wake_tx=133
+
+STC_UART t=170851571 wake_tx=134
+
+STC_UART t=170851755 wake_tx=135
+
+STC_UART t=170851951 wake_tx=136
+
+STC_UART t=170852133 wake_tx=137
+
+STC_UART t=170852321 wake_tx=138
+
+STC_UART t=170852513 wake_tx=139
+
+STC_UART t=170852705 wake_tx=140
+
+[burn] 第 1 轮: 已 pulse 140/200
+
+STC_UART t=170852891 wake_tx=141
+
+STC_UART t=170853074 wake_tx=142
+
+STC_UART t=170853263 wake_tx=143
+
+STC_UART t=170853456 wake_tx=144
+
+STC_UART t=170853643 wake_tx=145
+
+STC_UART t=170853831 wake_tx=146
+
+STC_UART t=170854020 wake_tx=147
+
+STC_UART t=170854211 wake_tx=148
+
+STC_UART t=170854401 wake_tx=149
+
+STC_UART t=170854588 wake_tx=150
+
+STC_UART t=170854769 wake_tx=151
+
+STC_UART t=170854957 wake_tx=152
+
+STC_UART t=170855141 wake_tx=153
+
+STC_UART t=170855329 wake_tx=154
+
+STC_UART t=170855510 wake_tx=155
+
+STC_UART t=170855693 wake_tx=156
+
+STC_UART t=170855882 wake_tx=157
+
+STC_UART t=170856069 wake_tx=158
+
+STC_UART t=170856254 wake_tx=159
+
+STC_UART t=170856443 wake_tx=160
+
+[burn] 第 1 轮: 已 pulse 160/200
+
+STC_UART t=170856632 wake_tx=161
+
+STC_UART t=170856821 wake_tx=162
+
+STC_UART t=170857008 wake_tx=163
+
+STC_UART t=170857203 wake_tx=164
+
+STC_UART t=170857385 wake_tx=165
+
+STC_UART t=170857571 wake_tx=166
+
+STC_UART t=170857752 wake_tx=167
+
+STC_UART t=170857935 wake_tx=168
+
+STC_UART t=170858121 wake_tx=169
+
+STC_UART t=170858309 wake_tx=170
+
+STC_UART t=170858494 wake_tx=171
+
+STC_UART t=170858675 wake_tx=172
+
+STC_UART t=170858856 wake_tx=173
+
+STC_UART t=170859043 wake_tx=174
+
+STC_UART t=170859230 wake_tx=175
+
+STC_UART t=170859412 wake_tx=176
+
+STC_UART t=170859606 wake_tx=177
+
+STC_UART t=170859792 wake_tx=178
+
+STC_UART t=170859972 wake_tx=179
+
+STC_UART t=170860156 wake_tx=180
+
+[burn] 第 1 轮: 已 pulse 180/200
+
+STC_UART t=170860343 wake_tx=181
+
+STC_UART t=170860526 wake_tx=182
+
+STC_UART t=170860711 wake_tx=183
+
+STC_UART t=170860896 wake_tx=184
+
+STC_UART t=170861089 wake_tx=185
+
+STC_UART t=170861271 wake_tx=186
+
+STC_UART t=170861459 wake_tx=187
+
+STC_UART t=170861645 wake_tx=188
+
+STC_UART t=170861827 wake_tx=189
+
+STC_UART t=170862010 wake_tx=190
+
+STC_UART t=170862195 wake_tx=191
+
+STC_UART t=170862389 wake_tx=192
+
+STC_UART t=170862573 wake_tx=193
+
+STC_UART t=170862756 wake_tx=194
+
+STC_UART t=170862937 wake_tx=195
+
+STC_UART t=170863126 wake_tx=196
+
+STC_UART t=170863309 wake_tx=197
+
+STC_UART t=170863493 wake_tx=198
+
+STC_UART t=170863677 wake_tx=199
+
+STC_UART t=170863867 wake_tx=200
+
+[burn] 第 1 轮: 已 pulse 200/200
+
+[burn] 第 1 轮无响应，重试...
+
+STC_UART t=170860453 line_check stage=open-verify parity=0 fParity=0 baud=2400 expectedBaud=2400 bits=8 stop=0 result=ok
+
+STC_UART t=170860453 purge_rx=0 purge_tx=0 errors=0 queried=1
+
+[burn] 第 2 轮握手...
+STC_UART t=170864667 wake_tx=1
+
+STC_UART t=170860453 purge_rx=0 purge_tx=0 errors=0 queried=1
+
+STC_UART t=170864850 wake_tx=2
+
+STC_UART t=170865037 wake_tx=3
+
+STC_UART t=170865225 wake_tx=4
+
+STC_UART t=170865419 wake_tx=5
+
+STC_UART t=170865612 wake_tx=6
+
+STC_UART t=170865803 wake_tx=7
+
+STC_UART t=170865985 wake_tx=8
+
+STC_UART t=170866174 wake_tx=9
+
+STC_UART t=170866361 wake_tx=10
+
+STC_UART t=170866546 wake_tx=11
+
+STC_UART t=170866735 wake_tx=12
+
+STC_UART t=170866922 wake_tx=13
+
+STC_UART t=170867110 wake_tx=14
+
+STC_UART t=170867304 wake_tx=15
+
+STC_UART t=170867490 wake_tx=16
+
+STC_UART t=170867677 wake_tx=17
+
+STC_UART t=170867871 wake_tx=18
+
+STC_UART t=170868057 wake_tx=19
+
+STC_UART t=170868241 wake_tx=20
+
+[burn] 第 2 轮: 已 pulse 20/200
+
+STC_UART t=170868434 wake_tx=21
+
+STC_UART t=170868626 wake_tx=22
+
+STC_UART t=170868820 wake_tx=23
+
+STC_UART t=170869011 wake_tx=24
+
+STC_UART t=170869204 wake_tx=25
+
+STC_UART t=170869392 wake_tx=26
+
+STC_UART t=170869577 wake_tx=27
+
+STC_UART t=170869757 wake_tx=28
+
+STC_UART t=170869940 wake_tx=29
+
+STC_UART t=170870133 wake_tx=30
+
+STC_UART t=170870314 wake_tx=31
+
+STC_UART t=170870504 wake_tx=32
+
+STC_UART t=170870693 wake_tx=33
+
+STC_UART t=170870881 wake_tx=34
+
+STC_UART t=170871063 wake_tx=35
+
+STC_UART t=170871243 wake_tx=36
+
+STC_UART t=170871423 wake_tx=37
+
+STC_UART t=170871605 wake_tx=38
+
+STC_UART t=170871789 wake_tx=39
+
+STC_UART t=170871975 wake_tx=40
+
+[burn] 第 2 轮: 已 pulse 40/200
+
+STC_UART t=170872166 wake_tx=41
+
+STC_UART t=170872359 wake_tx=42
+
+STC_UART t=170872539 wake_tx=43
+
+STC_UART t=170872720 wake_tx=44
+
+STC_UART t=170872908 wake_tx=45
+
+STC_UART t=170873091 wake_tx=46
+
+STC_UART t=170873278 wake_tx=47
+
+STC_UART t=170873459 wake_tx=48
+
+STC_UART t=170873644 wake_tx=49
+
+STC_UART t=170873826 wake_tx=50
+
+STC_UART t=170874019 wake_tx=51
+
+STC_UART t=170874206 wake_tx=52
+
+STC_UART t=170874394 wake_tx=53
+
+STC_UART t=170874578 wake_tx=54
+
+STC_UART t=170874774 wake_tx=55
+
+STC_UART t=170874968 wake_tx=56
+
+STC_UART t=170875151 wake_tx=57
+
+STC_UART t=170875338 wake_tx=58
+
+STC_UART t=170875521 wake_tx=59
+
+STC_UART t=170875707 wake_tx=60
+
+[burn] 第 2 轮: 已 pulse 60/200
+
+STC_UART t=170875897 wake_tx=61
+
+STC_UART t=170876088 wake_tx=62
+
+STC_UART t=170876274 wake_tx=63
+
+STC_UART t=170876457 wake_tx=64
+
+STC_UART t=170876638 wake_tx=65
+
+STC_UART t=170876829 wake_tx=66
+
+STC_UART t=170877015 wake_tx=67
+
+STC_UART t=170877206 wake_tx=68
+
+STC_UART t=170877390 wake_tx=69
+
+STC_UART t=170877572 wake_tx=70
+
+STC_UART t=170877759 wake_tx=71
+
+STC_UART t=170877945 wake_tx=72
+
+STC_UART t=170878129 wake_tx=73
+
+STC_UART t=170878323 wake_tx=74
+
+STC_UART t=170878504 wake_tx=75
+
+STC_UART t=170878685 wake_tx=76
+
+STC_UART t=170878876 wake_tx=77
+
+STC_UART t=170879060 wake_tx=78
+
+STC_UART t=170879253 wake_tx=79
+
+STC_UART t=170879437 wake_tx=80
+
+[burn] 第 2 轮: 已 pulse 80/200
+
+STC_UART t=170879630 wake_tx=81
+
+STC_UART t=170879816 wake_tx=82
+
+STC_UART t=170879997 wake_tx=83
+
+STC_UART t=170880188 wake_tx=84
+
+STC_UART t=170880377 wake_tx=85
+
+STC_UART t=170880562 wake_tx=86
+
+STC_UART t=170880742 wake_tx=87
+
+STC_UART t=170880925 wake_tx=88
+
+STC_UART t=170881112 wake_tx=89
+
+STC_UART t=170881307 wake_tx=90
+
+STC_UART t=170881488 wake_tx=91
+
+STC_UART t=170881677 wake_tx=92
+
+STC_UART t=170881861 wake_tx=93
+
+STC_UART t=170882042 wake_tx=94
+
+STC_UART t=170882224 wake_tx=95
+
+STC_UART t=170882414 wake_tx=96
+
+STC_UART t=170882604 wake_tx=97
+
+STC_UART t=170882792 wake_tx=98
+
+STC_UART t=170882980 wake_tx=99
+
+STC_UART t=170883161 wake_tx=100
+
+[burn] 第 2 轮: 已 pulse 100/200
+
+STC_UART t=170883345 wake_tx=101
+
+STC_UART t=170883538 wake_tx=102
+
+STC_UART t=170883729 wake_tx=103
+
+STC_UART t=170883914 wake_tx=104
+
+STC_UART t=170884101 wake_tx=105
+
+STC_UART t=170884289 wake_tx=106
+
+STC_UART t=170884477 wake_tx=107
+
+STC_UART t=170884672 wake_tx=108
+
+STC_UART t=170884855 wake_tx=109
+
+STC_UART t=170885041 wake_tx=110
+
+STC_UART t=170885235 wake_tx=111
+
+STC_UART t=170885427 wake_tx=112
+
+STC_UART t=170885610 wake_tx=113
+
+STC_UART t=170885800 wake_tx=114
+
+STC_UART t=170885980 wake_tx=115
+
+STC_UART t=170886174 wake_tx=116
+
+STC_UART t=170886360 wake_tx=117
+
+STC_UART t=170886541 wake_tx=118
+
+STC_UART t=170886724 wake_tx=119
+
+STC_UART t=170886918 wake_tx=120
+
+[burn] 第 2 轮: 已 pulse 120/200
+
+STC_UART t=170887111 wake_tx=121
+
+STC_UART t=170887295 wake_tx=122
+
+STC_UART t=170887487 wake_tx=123
+
+STC_UART t=170887676 wake_tx=124
+
+STC_UART t=170887863 wake_tx=125
+
+STC_UART t=170888053 wake_tx=126
+
+STC_UART t=170888243 wake_tx=127
+
+STC_UART t=170888424 wake_tx=128
+
+STC_UART t=170888613 wake_tx=129
+
+STC_UART t=170888800 wake_tx=130
+
+STC_UART t=170888985 wake_tx=131
+
+STC_UART t=170889173 wake_tx=132
+
+STC_UART t=170889353 wake_tx=133
+
+STC_UART t=170889537 wake_tx=134
+
+STC_UART t=170889728 wake_tx=135
+
+STC_UART t=170889922 wake_tx=136
+
+STC_UART t=170890110 wake_tx=137
+
+STC_UART t=170890296 wake_tx=138
+
+STC_UART t=170890478 wake_tx=139
+
+STC_UART t=170890668 wake_tx=140
+
+[burn] 第 2 轮: 已 pulse 140/200
+
+STC_UART t=170890860 wake_tx=141
+
+STC_UART t=170891041 wake_tx=142
+
+STC_UART t=170891227 wake_tx=143
+
+STC_UART t=170891412 wake_tx=144
+
+STC_UART t=170891593 wake_tx=145
+
+STC_UART t=170891786 wake_tx=146
+
+STC_UART t=170891973 wake_tx=147
+
+STC_UART t=170892154 wake_tx=148
+
+STC_UART t=170892346 wake_tx=149
+
+STC_UART t=170892540 wake_tx=150
+
+STC_UART t=170892730 wake_tx=151
+
+STC_UART t=170892923 wake_tx=152
+
+STC_UART t=170893105 wake_tx=153
+
+STC_UART t=170893292 wake_tx=154
+
+STC_UART t=170893481 wake_tx=155
+
+STC_UART t=170893675 wake_tx=156
+
+STC_UART t=170893858 wake_tx=157
+
+STC_UART t=170894041 wake_tx=158
+
+STC_UART t=170894231 wake_tx=159
+
+STC_UART t=170894426 wake_tx=160
+
+[burn] 第 2 轮: 已 pulse 160/200
+
+STC_UART t=170894608 wake_tx=161
+
+STC_UART t=170894792 wake_tx=162
+
+STC_UART t=170894976 wake_tx=163
+
+STC_UART t=170895162 wake_tx=164
+
+STC_UART t=170895362 wake_tx=165
+
+STC_UART t=170895548 wake_tx=166
+
+STC_UART t=170895731 wake_tx=167
+
+STC_UART t=170895913 wake_tx=168
+
+STC_UART t=170896095 wake_tx=169
+
+STC_UART t=170896275 wake_tx=170
+
+STC_UART t=170896457 wake_tx=171
+
+STC_UART t=170896639 wake_tx=172
+
+STC_UART t=170896827 wake_tx=173
+
+STC_UART t=170897008 wake_tx=174
+
+STC_UART t=170897191 wake_tx=175
+
+STC_UART t=170897375 wake_tx=176
+
+STC_UART t=170897556 wake_tx=177
+
+STC_UART t=170897748 wake_tx=178
+
+STC_UART t=170897931 wake_tx=179
+
+STC_UART t=170898114 wake_tx=180
+
+[burn] 第 2 轮: 已 pulse 180/200
+
+STC_UART t=170898307 wake_tx=181
+
+STC_UART t=170898490 wake_tx=182
+
+STC_UART t=170898679 wake_tx=183
+
+STC_UART t=170898872 wake_tx=184
+
+STC_UART t=170899059 wake_tx=185
+
+STC_UART t=170899240 wake_tx=186
+
+STC_UART t=170899430 wake_tx=187
+
+STC_UART t=170899625 wake_tx=188
+
+STC_UART t=170899815 wake_tx=189
+
+STC_UART t=170900009 wake_tx=190
+
+STC_UART t=170900189 wake_tx=191
+
+STC_UART t=170900375 wake_tx=192
+
+STC_UART t=170900557 wake_tx=193
+
+STC_UART t=170900752 wake_tx=194
+
+STC_UART t=170900947 wake_tx=195
+
+STC_UART t=170901131 wake_tx=196
+
+STC_UART t=170901322 wake_tx=197
+
+STC_UART t=170901505 wake_tx=198
+
+STC_UART t=170901697 wake_tx=199
+
+STC_UART t=170901880 wake_tx=200
+
+[burn] 第 2 轮: 已 pulse 200/200
+
+[burn] 第 2 轮无响应，重试...
+
+STC_UART t=170898453 line_check stage=open-verify parity=0 fParity=0 baud=2400 expectedBaud=2400 bits=8 stop=0 result=ok
+
+STC_UART t=170898453 purge_rx=0 purge_tx=0 errors=0 queried=1
+
+[burn] 第 3 轮握手...
+STC_UART t=170902676 wake_tx=1
+
+STC_UART t=170898453 purge_rx=0 purge_tx=0 errors=0 queried=1
+
+STC_UART t=170902859 wake_tx=2
+
+STC_UART t=170903050 wake_tx=3
+
+STC_UART t=170903240 wake_tx=4
+
+STC_UART t=170903423 wake_tx=5
+
+STC_UART t=170903609 wake_tx=6
+
+STC_UART t=170903792 wake_tx=7
+
+STC_UART t=170903974 wake_tx=8
+
+STC_UART t=170904159 wake_tx=9
+
+STC_UART t=170904339 wake_tx=10
+
+STC_UART t=170904525 wake_tx=11
+
+STC_UART t=170904712 wake_tx=12
+
+STC_UART t=170904896 wake_tx=13
+
+STC_UART t=170905076 wake_tx=14
+
+STC_UART t=170905269 wake_tx=15
+
+STC_UART t=170905458 wake_tx=16
+
+STC_UART t=170905642 wake_tx=17
+
+STC_UART t=170905828 wake_tx=18
+
+STC_UART t=170906014 wake_tx=19
+
+STC_UART t=170906199 wake_tx=20
+
+[burn] 第 3 轮: 已 pulse 20/200
+
+STC_UART t=170906385 wake_tx=21
+
+STC_UART t=170906572 wake_tx=22
+
+STC_UART t=170906760 wake_tx=23
+
+STC_UART t=170906944 wake_tx=24
+
+STC_UART t=170907129 wake_tx=25
+
+STC_UART t=170907321 wake_tx=26
+
+STC_UART t=170907507 wake_tx=27
+
+STC_UART t=170907702 wake_tx=28
+
+STC_UART t=170907894 wake_tx=29
+
+STC_UART t=170908086 wake_tx=30
+
+STC_UART t=170908279 wake_tx=31
+
+STC_UART t=170908460 wake_tx=32
+
+STC_UART t=170908653 wake_tx=33
+
+STC_UART t=170908840 wake_tx=34
+
+STC_UART t=170909027 wake_tx=35
+
+STC_UART t=170909210 wake_tx=36
+
+STC_UART t=170909396 wake_tx=37
+
+STC_UART t=170909582 wake_tx=38
+
+STC_UART t=170909775 wake_tx=39
+
+STC_UART t=170909956 wake_tx=40
+
+[burn] 第 3 轮: 已 pulse 40/200
+
+STC_UART t=170910141 wake_tx=41
+
+STC_UART t=170910334 wake_tx=42
+
+STC_UART t=170910529 wake_tx=43
+
+STC_UART t=170910709 wake_tx=44
+
+STC_UART t=170910893 wake_tx=45
+
+STC_UART t=170911075 wake_tx=46
+
+STC_UART t=170911262 wake_tx=47
+
+STC_UART t=170911444 wake_tx=48
+
+STC_UART t=170911625 wake_tx=49
+
+STC_UART t=170911810 wake_tx=50
+
+STC_UART t=170912005 wake_tx=51
+
+STC_UART t=170912189 wake_tx=52
+
+STC_UART t=170912370 wake_tx=53
+
+STC_UART t=170912560 wake_tx=54
+
+STC_UART t=170912743 wake_tx=55
+
+STC_UART t=170912926 wake_tx=56
+
+STC_UART t=170913110 wake_tx=57
+
+STC_UART t=170913298 wake_tx=58
+
+STC_UART t=170913492 wake_tx=59
+
+STC_UART t=170913675 wake_tx=60
+
+[burn] 第 3 轮: 已 pulse 60/200
+
+STC_UART t=170913861 wake_tx=61
+
+STC_UART t=170914054 wake_tx=62
+
+STC_UART t=170914234 wake_tx=63
+
+STC_UART t=170914416 wake_tx=64
+
+STC_UART t=170914607 wake_tx=65
+
+STC_UART t=170914793 wake_tx=66
+
+STC_UART t=170914976 wake_tx=67
+
+STC_UART t=170915159 wake_tx=68
+
+STC_UART t=170915349 wake_tx=69
+
+STC_UART t=170915541 wake_tx=70
+
+STC_UART t=170915722 wake_tx=71
+
+STC_UART t=170915905 wake_tx=72
+
+STC_UART t=170916093 wake_tx=73
+
+STC_UART t=170916285 wake_tx=74
+
+DEVICE  等待 ISP 超时，未允许擦除。

@@ -7,7 +7,7 @@ function validate(p){
  const cmd={
   128:['Connect',d,1],129:['Disconnect'],131:['ReadStatus'],132:['FreeRun'],133:['StepInto'],134:['Halt'],135:['ReadPc'],
   136:['Read',0,a,n],137:['Read',1,a,n],139:['Read',3,a,n],140:['Read',4,a,n],
-  145:['Write',3,a,d,n],146:['Write',4,a,d,n],147:['EraseSector',a],148:['SetBreak',a,p[7],0]
+  143:['Write',1,a,d,n],145:['Write',3,a,d,n],146:['Write',4,a,d,n],147:['EraseSector',a],148:['SetBreak',a,p[7],0]
  }[op];
  assert(cmd,String(op));
  assert.equal(ex['build'+cmd[0]+'Cmd'](...cmd.slice(1)),0);

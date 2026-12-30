@@ -6,6 +6,7 @@
 // writes UTF-8 to a console.
 
 #include "newisp/options.h"
+#include "newisp/assistant_target.h"
 
 #include "newisp/chip_logic.h"
 #include "newisp/chip_table.h"
@@ -132,7 +133,8 @@ namespace {
             // Quiet keeps the findings a user must see even when everything
             // asked for something short: errors, warnings and the attention
             // notes the session raises.
-            if (m_level == newisp::OutputLevel::Quiet && kind == LogKind::Normal)
+            if (m_level == newisp::OutputLevel::Quiet && kind == LogKind::Normal &&
+                !(std::getenv("STC_ASSISTANT_EVENTS") && line.rfind("STC_UART ",0)==0))
                 return;
 
             std::cout << newisp::i18n::StripLogMarker(line) << '\n';
@@ -159,8 +161,10 @@ namespace {
             std::cout << "STC_PORT\t" << field(p.device) << "\t" << field(p.displayName) << "\t" << field(p.portName)
                       << "\t" << p.vid << "\t" << p.pid << "\t" << (p.bluetooth?1:0) << "\n";
         }
-        for(const auto& h : stcisp::EnumerateHidDevices(stcisp::STC_HID_VID, stcisp::STC_HID_PID))
-            std::cout << "STC_HID\t" << field(h.devicePath) << "\t" << field(h.displayName) << "\n";
+        if(!newisp::AssistantSerialOnly(std::getenv("STC_ASSISTANT_MCU"))){
+            for(const auto& h : stcisp::EnumerateHidDevices(stcisp::STC_HID_VID, stcisp::STC_HID_PID))
+                std::cout << "STC_HID\t" << field(h.devicePath) << "\t" << field(h.displayName) << "\n";
+        }
         std::cout << "STC_END\n" << std::flush;
     }
     class ProgressBar {
@@ -470,6 +474,12 @@ static int RunMain(const std::vector<std::string>& args)
 
     // ---- shared setup for detect and burn ----
     bool useHid = opts.burn.useHid;
+    const char* mode=std::getenv("STC_ASSISTANT_INTERFACE");
+    if(newisp::AssistantSerialOnly(std::getenv("STC_ASSISTANT_MCU")) &&
+       (useHid || (mode && *mode && std::strcmp(mode,"uart")!=0))){
+        std::cerr << "STC32G12K128: USB ISP and SWD suspended. Select UART ISP.\n";
+        return 1;
+    }
     if (!ResolveDevice(opts.burn, useHid, error)) {
         if (opts.command == newisp::Command::Detect) {
             // detect prints its error on stdout, the way it prints everything
@@ -485,6 +495,7 @@ static int RunMain(const std::vector<std::string>& args)
     // A Ctrl-C during a long handshake should stop it cleanly rather than
     // leaving the port open.
     std::signal(SIGINT, OnSignal);
+    opts.burn.cancel=&g_stopRequested;
 #if defined(SIGTERM)
     std::signal(SIGTERM, OnSignal);
 #endif

@@ -2,12 +2,17 @@
 const fs=require('node:fs/promises'),path=require('node:path'),readline=require('node:readline');
 const {spawn}=require('node:child_process');
 const {sha}=require('./distribution'),flash=require('./flash');
-const {image,checkRange,device,profile,supported,base,addr,unit}=require('./layout');
+const {image,checkRange,device,profile,supported:hasLayout,base,addr,unit}=require('./layout');
+const supported=target=>hasLayout(target)&&!flash.accessBlock(target,'swd');
 const reasons={
   'wrong-model':'实测型号与工程不符或两次身份读数不一致',
   'partition-over-reset':'实读分区超出可用范围，已停止', 'target-changed':'擦除前芯片身份或分区发生变化', 'out-of-code':'地址不在可访问的程序区',
   'bad-limit':'无法确认程序区边界','reset-pc':'目标未停在复位入口',
-  'unknown-timing':'未匹配安全写入时序，请使用 ISP',
+  'unknown-timing':'未匹配安全写入时序，禁止擦写',
+  'clock-changed':'时钟寄存器与初读不一致，已停止',
+  'clock-speed':'临时时钟验证需在 100 kHz 下连接，请调整 SWD 速度',
+  'calibration-changed':'出厂时钟校准值变化，已停止',
+  'clock-readback':'临时时钟读回不一致，已停止',
   'changed-before-erase':'擦除前两次扇区读数不一致，已中止',
   'not-blank':'扇区擦除后空白检查失败','write-check-failed':'写入分块读回不符',
   'verify-failed':'整扇区读回不符','no-link1d':'未发现 Link1D',
@@ -18,6 +23,7 @@ const reasons={
 // One command is in flight. The helper also takes an OS mutex for the whole session.
 async function open(c,write=false){
   const target=c.target;
+  flash.assertAccessible(target,'swd');
   if(!supported(target)||c.method!=='swd')throw Error('必须使用受支持的 STC32 和 Link1D SWD。');
   flash.validate(c,target);
   const exe=path.join(__dirname,'Link1D.exe');
@@ -89,6 +95,7 @@ async function compare(link,im,step){
 // Retry a failed initial handshake only after the previous process has closed.
 // The retry cannot execute a put, repeat an erase or relax any identity checks.
 async function connect(c,write,step,log,attach=module.exports.open){
+  flash.assertAccessible(c.target,'swd');
   try{return await attach(c,write);}
   catch(e){
     if(e.reason!=='handshake'&&e.reason!=='timeout')throw e;
@@ -107,14 +114,15 @@ async function program(c,hex,step=()=>{},log=()=>{},ideBytes=0,expected){
   progress.protect=()=>{step.protect?.();attempted=true;};
   try{return await transfer(c,hex,progress,log,ideBytes,expected);}
   catch(e){
-    if(e.code!=='STC_STOP'){
+    if(e.code!=='MCU_STOP'){
       e.stage=stage;
       e.message=(attempted?'已开始写入，请核对校验结果。':'本次未擦写。')+e.message;
     }
     throw e;
   }
 }
-async function transfer(c,hex,step,log,ideBytes,expected){
+async function transfer(c,hex,step,log,ideBytes,expected,recheck){
+  flash.assertAccessible(c.target,'swd');
   const im=image(hex,c,ideBytes);
   step('Link1D 双读芯片 ID 和程序区边界',3);
   const first=await connect(c,true,step,log),info=first.info;
@@ -122,15 +130,50 @@ async function transfer(c,hex,step,log,ideBytes,expected){
     bytes:im.bytes,digest:im.digest,verified:0,written:0,skipped:0,sectors:[]};
   try{
     if(expected&&(expected.uid!==info.uid||expected.limit!==info.limit))throw Error("芯片或分区已变化，取消下载。");
+    if(recheck&&['uid','limit','partition','clkSel','clkDiv','ircBand','irTrim','temporaryMHz','temporaryTrim'].some(k=>recheck.info[k]!==info[k]))
+      throw Error('切换 SWD 速度后芯片、分区或时钟已变化，取消下载。');
     const bnd=sessionRange(first,im);
     log(info.id+' · 可访问程序区 '+addr(bnd.begin)+' 至 '+addr(bnd.end-1)+'。不改 EEPROM、IRC 或复位选项。');
     for(const [k,part] of im.pages){
       step('双读扇区 '+addr(k)+' · '+(planned.length+1)+' / '+im.pages.length);
       const b=await first.read(k),d=merge(part,b);
       if(!(await first.read(k)).equals(b))throw Error('预读不稳定，未擦除。');
+      if(recheck&&!recheck.pages.get(k)?.equals(b))throw Error('切换 SWD 速度后页内容已变化，取消下载。');
+      if(expected?.baseline){
+        const offset=k-expected.begin;
+        if(!Number.isInteger(offset)||offset<0||offset+unit>expected.baseline.length||!expected.baseline.subarray(offset,offset+unit).equals(b))
+          throw Error('当前程序与恢复基线不符，未执行擦写。');
+      }
       planned.push({k,b,d,skip:c.swdMode==='diff'&&b.equals(d)});
     }
-    if(planned.some(p=>!p.skip)&&!info.timing)throw Object.assign(Error('[unknown-timing] '+reasons['unknown-timing']),{reason:'unknown-timing'});
+    if(planned.some(p=>!p.skip)&&!info.timing){
+      step('核对芯片时钟与 Flash 写入时序',6);
+      const mhz=info.temporaryMHz;
+      if(!mhz||c.target!=='STC32G12K128'){
+        const hexByte=v=>Number.isInteger(v)?'0x'+v.toString(16).padStart(2,'0').toUpperCase():'?';
+        throw Object.assign(Error('[unknown-timing] '+reasons['unknown-timing']+'。CLKSEL='+hexByte(info.clkSel)+
+          ' CLKDIV='+hexByte(info.clkDiv)+' IRCBAND='+hexByte(info.ircBand)+' IRTRIM='+hexByte(info.irTrim)),{reason:'unknown-timing'});
+      }
+      if(info.khz!==100){
+        if(mhz!==35||recheck||c.swdKHz===100)throw Object.assign(Error('[clock-speed] '+reasons['clock-speed']),{reason:'clock-speed'});
+        await first.end();step.check?.();
+        log('临时 '+mhz+' MHz 档将以 100 kHz SWD 重新连接并核对芯片及原始页，工程设置不变。');
+        return transfer({...c,swdKHz:100},hex,step,log,ideBytes,expected,{info,pages:new Map(planned.map(p=>[p.k,p.b]))});
+      }
+      step.check?.();
+      step('验证 G12 出厂 '+mhz+' MHz 临时时钟及恢复，尚未擦写',7);
+      const test=await first.ask('clock '+info.uid+' '+info.limit,'clock-checked');
+      if(test.uid!==info.uid||test.limit!==info.limit||test.restored!==true||test.flashWritten!==false||
+         test.temporary?.iapTps!==mhz||test.temporary.irTrim!==info.temporaryTrim||
+         test.temporary.ircBand!==(mhz===35?info.ircBand:((info.ircBand&0xfc)|2))||
+         (mhz===35&&test.temporary.vrTrim!==test.original?.vrTrim)||
+         test.original?.clkSel!==info.clkSel||test.original?.clkDiv!==info.clkDiv||test.original?.fine!==0||
+         test.original?.ircBand!==info.ircBand||test.original?.irTrim!==info.irTrim)
+        throw Error('临时时钟恢复结果未通过核对，已停止。');
+      summary.clockCheck=test;
+      log('临时时钟切换及恢复读回一致，写入时按扇区切换，保留原硬件选项。');
+      step.check?.();
+    }
     // Keep the reset vector intact until all other affected sectors are verified.
     for(const [j,{k,b,d,skip}] of [...planned].reverse().entries()){
       const a=addr(k);
@@ -170,27 +213,13 @@ async function transfer(c,hex,step,log,ideBytes,expected){
   return summary;
 }
 // Non-persistent view at SWD entry. No clock-rate inference from an SWD speed or IAP_TPS.
-async function inspect(v,out,step,target,khz){
+async function inspect(target,khz,step=()=>{}){
+  flash.assertAccessible(target,'swd');
   step.check?.();
   if(!supported(target)||!require('./layout').speeds.includes(khz))throw Error('不支持的 STC32 型号或速度。');
   step('核对身份、分区与时钟寄存器');
   const c={...flash.defaults(target),method:'swd',swdKHz:khz};
-  const link=await open(c),r=link.info,p=profile(target);
-  await link.end();step.check?.();
-  const h=n=>'0x'+n.toString(16).toUpperCase().padStart(2,'0');
-  const pin=r.rstCfg&16?'低电平复位':'普通 I/O';
-  out.show(true);
-  for(const text of [
-    target+'  ·  '+r.id+'  ·  SWD 入口快照  ·  未写入 Flash 或选项',
-    '允许扇区  '+addr(r.begin)+' 至 '+addr(r.end-1)+'  ·  CHIPID26 = '+h(r.partition),
-    '按型号编码推算分区预留 '+(p.rom-r.limit)+' B。'+(p.low?'另排除最后一个扇区。':'')+'请核对实板设置。',
-    'CLKSEL = '+h(r.clkSel)+'  CLKDIV = '+h(r.clkDiv)+'  IRCBAND = '+h(r.ircBand)+'  IRTRIM = '+h(r.irTrim),
-    'IAP 写时序  '+(r.timing?'匹配 '+r.timing:'未匹配，禁止擦写')+'，未实测频率。',
-    'P5.4  '+pin+'  ·  RSTCFG = '+h(r.rstCfg),
-    '以上仅反映连接时状态。写入上电选项请使用 ISP。'
-  ])out.appendLine(text);
-  out.summary?.(target+'  ·  '+r.id+'  ·  P5.4 '+pin);
-  const {uid,...result}=r;return result;
+  const link=await connect(c,false,step,()=>{});
+  try{step.check?.();return link.info;}finally{await link.end();}
 }
 module.exports={connect,inspect,image,open,checkRange,compare,merge,program,base,addr,unit,supported};
-

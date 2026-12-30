@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "newisp/IChannel.h"
+#include "newisp/text.h"
 #include "newisp/stc_protocol.h"
 #include "newisp/chip_logic.h"
 
@@ -51,10 +52,12 @@ namespace newisp {
         // When false, the burn sequence probes for the chip first; when true it
         // uses protoOverride directly without a wakeup.
         bool        skipProbe = false;
+        std::atomic<bool>* cancel = nullptr;
     };
 
     // Result of a detect or the probe phase of a burn.
     struct SessionResult {
+        std::string handshakeError; // Machine-readable serial failure, before any programming.
         bool got = false;           // a chip answered
         bool openFailed = false;    // the port/device could not be opened at all
         stc::McuStatus st{};
@@ -65,6 +68,18 @@ namespace newisp {
     using LogFn = std::function<void(const std::string&)>;
     using ProgressFn = std::function<void(int)>;
 
+    // Some USB-UART drivers reject a parity change on an already-open handle.
+    // Try the normal switch first, then reopen at the same baud rate before
+    // reporting failure to the caller.
+    bool ConfigureSerial(stcisp::IChannel& ch, bool evenParity, const LogFn& log);
+
+    // The wake loop and its RX deadlines share one monotonic time base.
+    // Replays can advance this clock without depending on host scheduling.
+    struct HandshakeClock {
+        std::function<uint64_t()> now;
+        std::function<void(uint32_t)> sleep;
+    };
+
     // Bring-up for the serial transport: the chip may still be running user
     // code, so DTR is pulsed and 0x7F is spammed until the ISP monitor answers.
     // Can take many rounds and takes seconds.
@@ -74,7 +89,8 @@ namespace newisp {
         std::vector<std::unique_ptr<stc::IStcProtocol>>& protoList,
         const LogFn& log,
         std::atomic<bool>& stopReq,
-        const char* tag);
+        const char* tag,
+        const HandshakeClock& clock = { NowMs, SleepMs });
 
     // Bring-up for the HID transport: the chip is already in the ISP monitor
     // once it enumerates, so each protocol's init packet is sent once.

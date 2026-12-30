@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "name": "串口回环自检",
+  "serial": { "port": "LOOP", "baud": 230400 },
+  "failFast": false,
+  "cases": [
+    {
+      "name": "中文回显与行尾",
+      "repeat": 2,
+      "serial": {
+        "send": "测试", "eol": "crlf", "timeoutMs": 1000, "until": "\r\n",
+        "expect": { "equals": "测试\r\n", "contains": "试", "prefix": "测", "suffix": "\r\n", "bytes": 8 }
+      }
+    },
+    {
+      "name": "二进制帧",
+      "serial": {
+        "send": "00 AA FF 10", "encoding": "hex", "timeoutMs": 1000, "until": "FF 10",
+        "expect": { "equals": "00 AA FF 10", "contains": "AA FF", "bytes": 4 }
+      }
+    },
+    {
+      "name": "GBK 中文",
+      "serial": {
+        "send": "就绪", "encoding": "gbk", "timeoutMs": 1000, "until": "绪",
+        "expect": { "equals": "就绪", "bytes": 4 }
+      }
+    }
+  ]
+}

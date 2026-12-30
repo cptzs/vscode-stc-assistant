@@ -9,7 +9,10 @@
 
 #include "newisp/chip_logic.h"
 #include "newisp/protocol_factory.h"
+#include "newisp/session.h"
+#include "newisp/serial_channel.h"
 #include "newisp/stc_protocol.h"
+#include "newisp/assistant_erase.h"
 
 #include <memory>
 
@@ -296,6 +299,69 @@ struct AssistantLoop : stcisp::IChannel {
     uint32_t CurrentBaud() const override{return 115200;}
     const std::string& PortName() const override{return name;}
 };
+struct ParityLink : AssistantLoop {
+    bool actual=false,setWorks=true,reopenWorks=true,acceptButIgnore=false,wrongBaud=false,ignoreReopen=false;
+    uint32_t CurrentBaud() const override {return wrongBaud && reopenCalls ? 9600 : 115200;}
+    int setCalls=0,reopenCalls=0;
+    uint32_t reopenedBaud=0;
+    bool SetParity(bool even) override {
+        ++setCalls;
+        if(!setWorks)return false;
+        if(!acceptButIgnore)actual=even;
+        return true;
+    }
+    bool Reopen(uint32_t baud,bool even) override {
+        ++reopenCalls;reopenedBaud=baud;
+        if(!reopenWorks)return false;
+        if(!ignoreReopen)actual=even;
+        return true;
+    }
+    bool EvenParity() const override {return actual;}
+};
+void TestSerialParityRecovery() {
+    using stcisp::CheckLine;
+    using stcisp::LineState;
+    CHECK(CheckLine(2400,true,2400,8,0,2,true)==LineState::Verified);
+    CHECK(CheckLine(2400,true,2400,8,0,2,false)==LineState::FramedOnly);
+    CHECK(CheckLine(2400,true,2400,8,0,0,true)==LineState::Mismatch);
+    CHECK(CheckLine(2400,true,2400,8,0,1,true)==LineState::Mismatch);
+    CHECK(CheckLine(2400,true,9600,8,0,2,true)==LineState::Mismatch);
+    CHECK(CheckLine(2400,true,2400,7,0,2,true)==LineState::Mismatch);
+    CHECK(CheckLine(2400,true,2400,8,2,2,true)==LineState::Mismatch);
+    CHECK(CheckLine(2400,false,2400,8,0,0,false)==LineState::Verified);
+    const newisp::LogFn ignore=[](const std::string&){};
+    for(bool badRate:{false,true}){
+        ParityLink link;link.setWorks=false;link.wrongBaud=badRate;link.ignoreReopen=!badRate;
+        CHECK(!newisp::ConfigureSerial(link,true,ignore));
+        CHECK_EQ(link.reopenCalls,1);
+    }
+    {
+        ParityLink link;link.actual=true;
+        CHECK(newisp::ConfigureSerial(link,true,ignore));
+        CHECK_EQ(link.setCalls,0);CHECK_EQ(link.reopenCalls,0);
+    }
+    {
+        ParityLink link;
+        CHECK(newisp::ConfigureSerial(link,true,ignore));
+        CHECK_EQ(link.setCalls,1);CHECK_EQ(link.reopenCalls,0);CHECK(link.EvenParity());
+    }
+    {
+        ParityLink link;link.setWorks=false;
+        CHECK(newisp::ConfigureSerial(link,true,ignore));
+        CHECK_EQ(link.setCalls,1);CHECK_EQ(link.reopenCalls,1);
+        CHECK_EQ(link.reopenedBaud,115200u);CHECK(link.EvenParity());
+    }
+    {
+        ParityLink link;link.acceptButIgnore=true;
+        CHECK(newisp::ConfigureSerial(link,true,ignore));
+        CHECK_EQ(link.setCalls,1);CHECK_EQ(link.reopenCalls,1);CHECK(link.EvenParity());
+    }
+    {
+        ParityLink link;link.setWorks=false;link.reopenWorks=false;
+        CHECK(!newisp::ConfigureSerial(link,true,ignore));
+        CHECK_EQ(link.setCalls,1);CHECK_EQ(link.reopenCalls,1);CHECK(!link.EvenParity());
+    }
+}
 struct AssistantUart : stc::ProtocolStc32Uart {
     void calibrated(uint32_t freq) {m_trimValid=true;m_trimFreq=freq;m_trimAdj=110;m_trimRange=16;m_trimDivider=1;}
 };
@@ -319,6 +385,13 @@ void TestAssistantOptions() {
             dev.SetEepromSplit(8192,newisp::AssistantChip(s.magic).capacity);
             std::vector<uint8_t> rx;
             io.reply=dev.ProbeBuild({0x04,0x54},0x68);
+            // Test the actual emitted bytes, independent of the app's mode list.
+            const bool g12Blocked=id==0xf7e3 && (usb || (!mode.empty() && mode!="uart"));
+            if(g12Blocked || (id==0xf8d1 && mode=="usb")){
+                CHECK(!dev.ProgramOptions(io,rx,[](const std::string&){}));
+                CHECK(io.written.empty());
+                continue;
+            }
             CHECK(dev.ProgramOptions(io,rx,[](const std::string&){}));
             const size_t start=5u+3u+(dev.Params().need5AA5?2u:0u);
             CHECK(io.written.size()>=start+40u+3u);
@@ -390,7 +463,286 @@ struct CalLink : AssistantLoop {
         return success;
     }
 };
+// Exercise the production wake loop with delayed USB chunks and no serial device.
+struct SplitStatus : AssistantLoop {
+    unsigned wakes=0,firstBytes=1,gap=114;
+    bool failRead=false;
+    bool ReadFailed() const override {return failRead && wakes>0;}
+    uint64_t start=0;
+    bool Open(const std::string&,uint32_t,bool) override{return true;}
+    bool Write(const std::vector<uint8_t>& b) override{
+        if(b.size()!=1||b[0]!=0x7f||++wakes!=1)return false;
+        start=newisp::NowMs();
+        std::vector<uint8_t> payload(22,0);
+        payload[0]=0x50;payload[1]=0x01;payload[2]=0x6e;payload[3]=0x36;
+        payload[17]=0x74;payload[18]='U';payload[20]=0xf7;payload[21]=0xf4;
+        reply=ProtocolStc8Uart().ProbeBuild(payload,0x68);
+        return true;
+    }
+    std::vector<uint8_t> Read(size_t,uint32_t) override {
+        if(reply.empty())return {};
+        if(firstBytes && reply.size()==30){
+            std::vector<uint8_t> part(reply.begin(),reply.begin()+firstBytes);
+            reply.erase(reply.begin(),reply.begin()+firstBytes);
+            return part;
+        }
+        if(newisp::NowMs()-start<gap)return {};
+        auto out=reply;reply.clear();return out;
+    }
+};
+#if defined(_WIN32)
+// Simulate the assistant using actual Windows byte pipes. Neither side opens a device.
+struct ResetPipes {
+    HANDLE oldIn=GetStdHandle(STD_INPUT_HANDLE),oldErr=GetStdHandle(STD_ERROR_HANDLE);
+    HANDLE input=nullptr,answer=nullptr,events=nullptr,output=nullptr;
+    ResetPipes(){
+        CHECK(CreatePipe(&input,&answer,nullptr,0));
+        CHECK(CreatePipe(&events,&output,nullptr,0));
+        CHECK(SetStdHandle(STD_INPUT_HANDLE,input));
+        CHECK(SetStdHandle(STD_ERROR_HANDLE,output));
+    }
+    ~ResetPipes(){
+        SetStdHandle(STD_INPUT_HANDLE,oldIn);
+        SetStdHandle(STD_ERROR_HANDLE,oldErr);
+        for(HANDLE h:{input,answer,events,output})if(h)CloseHandle(h);
+    }
+    bool reply(const std::string& value){
+        DWORD n=0;
+        return WriteFile(answer,value.data(),static_cast<DWORD>(value.size()),&n,nullptr)&&n==value.size();
+    }
+    bool request(const std::string& expected){
+        const auto start=newisp::NowMs();
+        DWORD n=0;
+        for(;;){
+            if(!PeekNamedPipe(events,nullptr,0,nullptr,&n,nullptr))return false;
+            if(n>=expected.size())break;
+            if(newisp::NowMs()-start>=2000)return false;
+            newisp::SleepMs(1);
+        }
+        char data[64];
+        return n==expected.size()&&n<=sizeof(data)&&ReadFile(events,data,n,&n,nullptr)&&
+            std::string(data,n)==expected;
+    }
+    bool quiet(){
+        DWORD n=0;
+        return PeekNamedPipe(events,nullptr,0,nullptr,&n,nullptr)&&n==0;
+    }
+};
+struct SyncDriver : SplitStatus {
+    bool parity=false,noise=false,open=false,flushed=false;
+    unsigned opens=0,dtr=0;
+    bool Open(const std::string&,uint32_t baud,bool p) override{
+        ++opens;parity=p;open=(baud==2400);return open;
+    }
+    void Close() override{open=false;}
+    bool IsOpen()const override{return open;}
+    bool EvenParity()const override{return parity;}
+    uint32_t CurrentBaud()const override{return 2400;}
+    bool PulseReset(int,uint32_t,uint32_t)override{++dtr;return false;}
+    void Flush()override{flushed=true;}
+    std::vector<uint8_t> Read(size_t len,uint32_t timeout)override{
+        if(noise)return {0x46};
+        return SplitStatus::Read(len,timeout);
+    }
+};
+// Replay every reset phase against the real wake/parse loop. These are host
+// scheduling bounds with a synthetic 4 ms write, not a measured boot window.
+struct ManualDriver : SyncDriver {
+    uint64_t ms=0,releaseAt=0,answerAt=0,firstAt=0;
+    unsigned firstDelay=30;
+    bool truncate=false;
+    std::vector<uint64_t> tx;
+    bool Write(const std::vector<uint8_t>& data) override {
+        if(data.size()!=1 || data[0]!=0x7F || !open || !flushed)return false;
+        tx.push_back(ms);
+        ms+=4;
+        if(ms-4<releaseAt)return true;
+        // SplitStatus::Write fails on any new pulse while the reply is pending.
+        answerAt=ms+firstDelay;
+        return SplitStatus::Write(data);
+    }
+    std::vector<uint8_t> Read(size_t,uint32_t) override {
+        if(reply.empty() || ms<answerAt)return {};
+        if(!firstAt){
+            firstAt=ms;
+            const uint8_t head=reply.front();
+            reply.erase(reply.begin());
+            return {head};
+        }
+        if(truncate || ms-firstAt<125)return {};
+        auto rest=reply;reply.clear();return rest;
+    }
+    newisp::SessionResult run(const char* tag,std::string& logs,uint64_t cancelAt=60000){
+        auto protos=newisp::MakeProbeList(false);
+        std::atomic<bool> stop{false};
+        std::vector<uint8_t> rx;
+        return newisp::ConnectSerial(*this,"memory",rx,protos,
+            [&](const std::string& s){logs+=s+'\n';},stop,tag,
+            {[&]{return ms;},[&](uint32_t n){ms+=n;if(ms>=cancelAt)stop.store(true);}});
+    }
+};
+void TestManualReset(){
+    _putenv_s("STC_ASSISTANT_RESET_SYNC","");
+    _putenv_s("STC_ASSISTANT_EVENTS","1");
+    _putenv_s("STC_ASSISTANT_MCU","STC8A8K64D4");
+    _putenv_s("STC_ASSISTANT_ERASE_GATE","1");
+    for(const char* tag:{"detect","burn"}){
+        for(unsigned offset=0;offset<184;++offset){
+            std::string logs;
+            ManualDriver io;io.releaseAt=offset;
+            auto r=io.run(tag,logs);
+            CHECK(r.got);CHECK_EQ(r.st.magic,0xf7f4);
+            CHECK_EQ(io.opens,1u);CHECK_EQ(io.dtr,1u);CHECK_EQ(io.wakes,1u);
+            CHECK_EQ(io.tx.size(),size_t(1+(offset+33)/34));
+            CHECK_EQ(io.tx.back(),uint64_t((offset+33)/34)*34);
+            CHECK_EQ(io.firstAt,io.tx.back()+34);
+            CHECK(logs.find("wake_tx=1 round=1 wait_ms=30")!=std::string::npos);
+            CHECK(logs.find("RESET_WAIT")==std::string::npos);
+        }
+    }
+    {
+        std::string logs;
+        ManualDriver io;io.releaseAt=33000;
+        auto r=io.run("burn",logs);
+        CHECK(r.got);CHECK_EQ(io.opens,1u);CHECK_EQ(io.dtr,1u);
+    }
+    {
+        std::string logs;
+        ManualDriver io;io.truncate=true;
+        auto r=io.run("burn",logs);
+        CHECK(!r.got && r.handshakeError=="partial_frame");CHECK(!io.open);
+        CHECK_EQ(io.tx.size(),size_t(1));
+    }
+    {
+        std::string logs;
+        ManualDriver io;io.releaseAt=5000;
+        auto r=io.run("detect",logs,70);
+        CHECK(!r.got && r.handshakeError=="cancelled");CHECK(!io.open);
+        CHECK_EQ(io.tx.size(),size_t(3));
+    }
+    _putenv_s("STC_ASSISTANT_ERASE_GATE","");
+    for(const char* mcu:{"STC8A8K64D4","STC32G12K128","STC32G144K246","STC32F12K54"}){
+        _putenv_s("STC_ASSISTANT_MCU",mcu);
+        std::string logs;
+        ManualDriver io;io.releaseAt=1;io.firstDelay=140;
+        const bool ungated=std::string(mcu)=="STC8A8K64D4";
+        auto r=io.run(ungated?"burn":"detect",logs);
+        CHECK(r.got);CHECK_EQ(io.tx.size(),size_t(2));
+        CHECK_EQ(io.tx.back(),uint64_t(184));
+        CHECK(logs.find("wake_tx=1 round=1 wait_ms=180")!=std::string::npos);
+    }
+    _putenv_s("STC_ASSISTANT_MCU","");
+    _putenv_s("STC_ASSISTANT_EVENTS","");
+}
+void TestResetSync(){
+    using newisp::AssistantGate;
+    using newisp::AssistantPipeGrant;
+    _putenv_s("STC_ASSISTANT_RESET_SYNC","1");
+    _putenv_s("STC_ASSISTANT_EVENTS","1");
+    _putenv_s("STC_ASSISTANT_MCU","STC8A8K64D4");
+    _putenv_s("STC_ASSISTANT_ERASE_GATE","1");
+    const std::string ack="STC_RESET_RELEASED\n",grant="STC_ERASE_OK\n";
+    for(const std::string action:{"detect","burn","cancel","eof","wrong","early","extra","crlf","noise","noack","badchip","nogate"}){
+        ResetPipes pipes;
+        SyncDriver driver;
+        auto protocols=newisp::MakeProbeList(false);
+        std::vector<uint8_t> rx;
+        std::atomic<bool> stop{false};
+        std::string logs;
+        bool answered=false;
+        if(action=="badchip")_putenv_s("STC_ASSISTANT_MCU","STC32G12K128");
+        if(action=="nogate")_putenv_s("STC_ASSISTANT_ERASE_GATE","");
+        if(action=="early")CHECK(pipes.reply(ack));
+        driver.noise=action=="noise";
+        const bool expectRequest=!driver.noise&&action!="early"&&action!="badchip"&&action!="nogate";
+        std::thread parent;
+        if(expectRequest)parent=std::thread([&]{
+            if(!pipes.request("STC_RESET_REQUEST\n"))return;
+            if(action=="eof"){CloseHandle(pipes.answer);pipes.answer=nullptr;}
+            else if(action=="cancel")stop.store(true);
+            else if(action=="noack"){ /* Hold the pipe open until timeout. */ }
+            else if(action=="wrong"){if(!pipes.reply(grant))return;}
+            else if(action=="extra"){if(!pipes.reply(ack+grant))return;}
+            else if(action=="crlf"){if(!pipes.reply("STC_RESET_RELEASED\r\n"))return;}
+            else {
+                if(!pipes.reply(ack.substr(0,5)))return;
+                newisp::SleepMs(8);
+                if(!pipes.reply(ack.substr(5)))return;
+            }
+            answered=true;
+        });
+        auto result=newisp::ConnectSerial(driver,"memory",rx,protocols,
+            [&](const std::string& s){logs+=s+'\n';},stop,action=="detect"?"detect":"burn");
+        if(parent.joinable())parent.join();
+        if(action=="badchip")_putenv_s("STC_ASSISTANT_MCU","STC8A8K64D4");
+        if(action=="nogate")_putenv_s("STC_ASSISTANT_ERASE_GATE","1");
+        CHECK_EQ(expectRequest,answered);CHECK(pipes.quiet());CHECK_EQ(driver.dtr,0u);
+        CHECK_EQ(driver.opens,action=="badchip"||action=="nogate"?0u:1u);
+        CHECK_EQ(driver.flushed,driver.opens==1);
+        if(action=="detect"||action=="burn"){
+            CHECK(result.got);CHECK_EQ(driver.wakes,1u);CHECK_EQ(result.st.magic,0xf7f4);
+            const auto wait=logs.find("event=RESET_WAIT t="),released=logs.find("event=RESET_RELEASED t=");
+            const auto wake=logs.find("wake_tx=1 round=1 wait_ms=180");
+            CHECK(wait<released && released<wake && wake!=std::string::npos);
+            CHECK(logs.find(" round=1 bsl=7.4U")!=std::string::npos);
+            if(action=="burn"){
+                std::thread authorize([&]{answered=pipes.request("STC_CONFIRM_ERASE\n")&&pipes.reply(grant);});
+                CHECK(AssistantPipeGrant(AssistantGate::Erase,stop)==nullptr);
+                authorize.join();CHECK(answered);CHECK(pipes.quiet());
+            }
+        }else{
+            const char* error=action=="cancel"?"cancelled":action=="eof"?"reset_pipe":
+                action=="noise"?"reset_unexpected":action=="noack"?"reset_timeout":
+                action=="badchip"||action=="nogate"?"reset_config":"reset_ack";
+            CHECK(!result.got);CHECK(!driver.open);CHECK_EQ(driver.wakes,0u);
+            CHECK_STREQ(result.handshakeError,error);
+        }
+    }
+    {
+        ResetPipes pipes;std::atomic<bool> stop{false};
+        CHECK(pipes.reply(grant));
+        const auto error=AssistantPipeGrant(AssistantGate::Erase,stop);
+        CHECK(error&&std::string(error)=="reset_ack");CHECK(pipes.quiet());
+    }
+    _putenv_s("STC_ASSISTANT_RESET_SYNC","");
+    _putenv_s("STC_ASSISTANT_EVENTS","");
+    _putenv_s("STC_ASSISTANT_MCU","");
+    _putenv_s("STC_ASSISTANT_ERASE_GATE","");
+    SyncDriver manual;std::vector<uint8_t> rx;std::atomic<bool> stop{false};
+    auto protocols=newisp::MakeProbeList(false);
+    CHECK(newisp::ConnectSerial(manual,"memory",rx,protocols,[](const std::string&){},stop,"burn").got);
+    CHECK_EQ(manual.dtr,1u);CHECK_EQ(manual.wakes,1u);
+}
+#endif
 void TestAssistantCalibration(){
+    for(bool readFailure:{true,false}){
+        SplitStatus driver;driver.firstBytes=27;driver.gap=2000;driver.failRead=readFailure;
+        auto protocols=newisp::MakeProbeList(false);
+        std::vector<uint8_t> rx;std::atomic<bool> stop{false};
+        std::string logs;
+        auto result=newisp::ConnectSerial(driver,"memory",rx,protocols,[&](const std::string& s){logs+=s;},stop,"burn");
+        CHECK(!result.got && !result.openFailed);
+        CHECK(result.handshakeError==(readFailure?"read_error":"partial_frame"));
+        CHECK(logs.find(readFailure?"phase=0 result=read_error":"phase=0 result=partial_frame rx=27 wake=1")!=std::string::npos);
+        CHECK_EQ(driver.wakes,1u);
+    }
+    for(unsigned chunk:{0u,1u,5u,18u,27u,29u}){
+        SplitStatus driver;
+        driver.firstBytes=chunk;driver.gap=chunk?114:140;
+        auto protocols=newisp::MakeProbeList(false);
+        std::vector<uint8_t> rx;
+        std::atomic<bool> stop{false};
+        auto result=newisp::ConnectSerial(driver,"memory",rx,protocols,[](const std::string&){},stop,"burn");
+        CHECK(result.got);CHECK_EQ(result.st.magic,0xf7f4);CHECK_EQ(driver.wakes,1u);
+        CHECK(rx.empty());
+    }
+    {
+        SplitStatus driver;driver.firstBytes=5;driver.gap=2000;
+        auto protocols=newisp::MakeProbeList(false);
+        std::vector<uint8_t> rx;std::atomic<bool> stop{false};
+        CHECK(!newisp::ConnectSerial(driver,"memory",rx,protocols,[](const std::string&){},stop,"burn").got);
+        CHECK_EQ(driver.wakes,1u);
+    }
     // 15 anonymized STC8A8K64D4 45 MHz calibration samples, no code or identifiers.
     {CalLink c;c.coarse={0,8,7,13,12,233,11,204,21,92,31,178,55,214,44,237,87,182};c.fine={0,12,72,191,72,221,73,1,73,46,73,88,73,148,73,193,73,247,74,27,74,54,74,96,74,135};CHECK(c.run());CHECK_EQ(c.chip.measured(),44961600u);}
     {CalLink c;c.coarse={0,8,7,13,12,230,11,204,21,86,31,178,55,199,44,234,87,170};c.fine={0,12,72,185,72,212,72,251,73,40,73,91,73,148,73,187,73,229,74,15,74,45,74,87,74,123};CHECK(c.run());CHECK_EQ(c.chip.measured(),44947200u);}
@@ -424,7 +776,11 @@ void TestAssistantCalibration(){
 
 void RunProtocolFramingTests()
 {
-    TestAssistantCalibration(); TestAssistantOptions(); TestBasePacketLayout();
+#if defined(_WIN32)
+    TestManualReset();
+    TestResetSync();
+#endif
+    TestSerialParityRecovery(); TestAssistantCalibration(); TestAssistantOptions(); TestBasePacketLayout();
     TestEpilogueAppendsTrailer();
     TestParseOfChipRepliesForEveryProtocol();
     TestHostDirectionFramingPerFamily();
@@ -436,4 +792,3 @@ void RunProtocolFramingTests()
     TestStatusParsingRejectsWrongFamily();
     TestStatusParsingRejectsImplausibleClock();
 }
-

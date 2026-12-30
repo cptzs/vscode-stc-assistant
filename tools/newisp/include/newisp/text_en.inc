@@ -53,19 +53,19 @@ NEWISP_TEXT_EN(BaudClamped,       Normal,    "[Baud] this family tops out at 115
 
 // ---- session: probe / handshake ----
 NEWISP_TEXT_EN(DetectingHid,      Normal,    "Detecting (USB HID)...")
-NEWISP_TEXT_EN(DetectingSerial,   Normal,    "Detecting (up to 500 auto-reset rounds)...")
+NEWISP_TEXT_EN(DetectingSerial,   Normal,    "Detecting (waiting for device)...")
 NEWISP_TEXT_EN(DetectFailedNotHid,Error,     "Failed to open the HID device; stopped")
 NEWISP_TEXT_EN(DetectHidLeftInIsp,Normal,    "[detect] chip left in its ISP monitor (not reset), so a burn can follow")
 NEWISP_TEXT_EN(DetectFailedSerial,Error,     "Failed to open the serial port; stopped")
 NEWISP_TEXT_EN(ChipNotFound,      Error,     "No chip detected")
 NEWISP_TEXT_EN(DetectOk,          Normal,    "Detected: {0}")
-NEWISP_TEXT_EN(Handshaking,       Normal,    "[1/7] Handshake (up to 500 auto-reset rounds)...")
+NEWISP_TEXT_EN(Handshaking,       Normal,    "[1/7] Handshake (waiting for device)...")
 
 // ---- session: transport open failures ----
 NEWISP_TEXT_EN(BurnFailHidOpen,   Error,     "[Failed] HID device - could not open; check whether it is in use")
 NEWISP_TEXT_EN(BurnFailSerialOpen,Error,     "[Failed] serial port - could not open; check whether it is in use")
 NEWISP_TEXT_EN(BurnFailHidProbe,  Error,     "[Failed] probe - no chip detected (hold BOOT and power-cycle)")
-NEWISP_TEXT_EN(BurnFailSerialProbe,Error,     "[Failed] handshake - still no chip after 500 rounds (check that the family is right)")
+NEWISP_TEXT_EN(BurnFailSerialProbe,Error,     "[Failed] Handshake ended without a valid response")
 NEWISP_TEXT_EN(BurnChipIdentified,Normal,    "[1/7] Chip identified")
 NEWISP_TEXT_EN(BurnHandshakeOk,   Normal,    "[1/7] Handshake succeeded")
 

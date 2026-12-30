@@ -27,14 +27,16 @@ function parse(text){
   return {ports,hid};
 }
 const isp=require('./isp-state'),system=require('./system-ports');
-let reading;
-async function enumerate(step){
+const reading=new Map();
+async function enumerate(step,serialOnly){
   step?.signal?.throwIfAborted();
   if(!isp.notice()){
     try{
-      const text=await f.invoke(['list'],undefined,undefined,undefined,step);
+      const text=await f.invoke(['list'],serialOnly,undefined,undefined,step);
       isp.check();
-      return parse(text);
+      const devices=parse(text);
+      if(serialOnly)devices.hid=[];
+      return devices;
     }catch(e){
       if(e.code!=='STC_ISP_UNAVAILABLE')throw e;
     }
@@ -47,35 +49,18 @@ async function enumerate(step){
   step?.signal?.throwIfAborted();
   return {ports,hid:[],ispUnavailable:note+error};
 }
-async function scan(step){
+async function scan(step,part){
   // Share only simultaneous UI reads. Programming always checks the device afresh.
-  if(step)return enumerate(step);
-  if(!reading)reading=enumerate().finally(()=>{reading=undefined;});
-  return reading;
+  const serialOnly=f.accessBlock(part,'usb')?part:undefined;
+  if(step)return enumerate(step,serialOnly);
+  if(!reading.has(serialOnly))reading.set(serialOnly,enumerate(step,serialOnly).finally(()=>reading.delete(serialOnly)));
+  return reading.get(serialOnly);
 }
-async function forWrite(step){
+async function forWrite(step,part){
   isp.check();
-  const devices=await scan(step);
+  const devices=await scan(step,part);
   isp.check();
   if(devices.ispUnavailable)throw Error(devices.ispUnavailable);
   return devices;
 }
-function choices(list,current,usb=false){
-  return usb?list.hid.map((h,i)=>({label:'$(plug) '+h.name,description:'USB Writer '+(i+1)+(h.path===current?'  ·  当前':''),detail:h.path,value:h.path})):
-    list.ports.map(d=>({label:'$(plug) '+d.port+'   '+d.name,description:d.type+(d.port===current?'  ·  当前':''),
-      detail:d.bluetooth?'蓝牙虚拟端口，请核对设备后选择':d.usb||'Windows 已连接端口',value:d.port,device:d}));
-}
-async function list(out,step){
-  step('正在枚举串口和 USB ISP 设备');
-  const devices=await scan(step);
-  step.check();
-  out.summary('串口 '+(devices.ports.map(p=>p.port).join('、')||'无')+(devices.ispUnavailable?' · ISP 不可用':' · USB ISP '+devices.hid.length+' 个'));
-  if(devices.ispUnavailable)out.appendLine(devices.ispUnavailable);
-  out.appendLine('\n已连接的串口  '+devices.ports.length+' 个');
-  for(const p of devices.ports)out.appendLine([p.port,p.type,p.name,p.usb].filter(Boolean).join('    '));
-  if(!devices.ispUnavailable)out.appendLine('USB ISP 设备  '+devices.hid.length+' 个');
-  for(const h of devices.hid)out.appendLine(h.name+'    '+h.path);
-  out.appendLine('列表仅用于选择。设备是否能通信需在实际下载时验证。');
-  return devices;
-}
-module.exports={parse,scan,forWrite,choices,list};
+module.exports={parse,scan,forWrite};

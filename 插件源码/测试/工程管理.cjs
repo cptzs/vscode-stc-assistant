@@ -1,9 +1,7 @@
 'use strict';
-const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),os=require('node:os'),Module=require('node:module');
-const p=require('../project'),load=Module._load;
-Module._load=function(n,...args){return n==='vscode'?{}:load.call(this,n,...args);};
-const it=require('../project-items'),tree=require('../tree-actions');
-Module._load=load;
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),os=require('node:os');
+const p=require('../project');
+const it=require('../project-items'),tree=require('../project-rules');
 const html=require('../management-panel').html();
 assert.match(html,/default-src 'none'/);assert.doesNotMatch(html,/innerHTML|eval\(|https:/);
 new Function(html.split(/<script[^>]*>/)[1].split('</script>')[0]);
@@ -48,7 +46,7 @@ async function main(){
   assert.throws(()=>it.moduleFiles('src','../x','module'));
   assert.throws(()=>it.moduleFiles('src','COM1','module'));
   assert.deepEqual(it.moduleFiles('src','timer','module').map(x=>x.path),['src/timer.h','src/timer.c']);
-  const file=f=>({scheme:'file',fsPath:path.join(root,f)});
+  const file=f=>path.join(root,f);
   const result=await it.imports(root,'lib',[file('build/drv.lib'),file('src/a.c')],data);
   assert.deepEqual(result.added,['lib/drv.lib','src/a.c']);assert.equal(result.created.length,1);
   await assert.rejects(it.imports(root,'lib',[file('lib/fake.lib')],data));

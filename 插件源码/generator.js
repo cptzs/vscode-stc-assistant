@@ -1,6 +1,6 @@
 'use strict';
 // Shared, pure calculations. The webview and the extension re-generate the same text.
-function factory(){
+function factory(compat){
   const chips={
     STC8A8K64D4:{header:'STC8A8K64D4.H',ports:[255,255,255,255,31,63,255,255],is51:true},
     STC32F12K54:{header:'STC32G.H',ports:[255,251,255,255,255,31]},
@@ -14,6 +14,18 @@ function factory(){
   const pinName=(p,b)=>portName(p)+'.'+b;
   const hex=x=>'0x'+x.toString(16).toUpperCase().padStart(2,'0');
   function check(ok,str){if(!ok)throw Error(str);}
+  function isr(a,name,vector){
+    return 'void '+name+'(void) '+(a.compat===false?'interrupt '+vector:'INTERRUPT('+vector+')');
+  }
+  function includeName(name){return name===compat.file?'"'+name+'"':'<'+name+'>';}
+  function dependencies(a,head,hasIsr){
+    check(a.compat===undefined||typeof a.compat==='boolean','兼容宏选项必须是布尔值。');
+    const headers=[head,'stdint.h'];
+    if(a.tab==='delay')headers.push('intrins.h');
+    if(hasIsr&&a.compat!==false)headers.push(compat.file);
+    const required=headers.map(h=>'#include '+includeName(h));
+    return {headers,required,hasIsr};
+  }
   function profile(t){
     check(typeof t==='string'&&Object.hasOwn(chips,t),'请选择支持的型号。');
     const m=chips[t];
@@ -133,7 +145,7 @@ function factory(){
     if(times>1&&!snippet)code.push('static volatile uint16_t '+split+';  // 累计 '+times+' 次溢出');
     code.push('void '+name+'_Init(void)','{',...lines,'}');
     if(t.irq){
-      code.push('','void '+name+'_Isr(void) interrupt '+vector,'{');
+      code.push('',isr(a,name+'_Isr',vector),'{');
       if(times>1&&snippet)code.push('    static uint16_t '+split+' = 0;  // 累计 '+times+' 次溢出');
       if(pair)code.push('    // T'+n+' 和 T'+other+' 共用此向量，另一路启用时须合并处理。','    if (('+cfg+' & '+hex(flag)+') == 0) return;','    '+cfg+' &= '+hex(255^flag)+';  // 本路标志写 0 清除');
       if(mode==='manual')code.push('    '+tl+' = '+low+';','    '+th+' = '+high+';');
@@ -407,7 +419,7 @@ function factory(){
     const ri=n===1?'RI':'('+con+' & 0x01)',ti=n===1?'TI':'('+con+' & 0x02)';
     const clrR=n===1?'RI = 0;':con+' &= 0xFE;',clrT=n===1?'TI = 0;':con+' &= 0xFD;';
     if(snippet){
-      if(irq)body.push('','void '+pre+'Isr(void) interrupt '+opts.vector,'{',
+      if(irq)body.push('',isr(a,pre+'Isr',opts.vector),'{',
         '    static volatile uint8_t received;  // 最近收到的字节',
         '    if ('+ri+')','    {','        received = '+buf+';',
         '        '+clrR,'        // 在此处理收到的字节 received','    }',
@@ -415,7 +427,7 @@ function factory(){
     }else{
       if(irq){
         body.push('','// 收发共用同一向量，分别处理两个标志。接收队列可用 63 字节。',
-          'void '+pre+'Isr(void) interrupt '+opts.vector,'{',
+          isr(a,pre+'Isr',opts.vector),'{',
           '    if ('+ri+')','    {','        '+clrR,
           '        '+queue+'['+head+'] = '+buf+';  // 写入预留位置，队满时不推进写指针',
           '        if ((('+head+' + 1) & 0x3F) != '+tail+')','        {',
@@ -453,10 +465,9 @@ function factory(){
     const format=a.format??(a.full?'example':'snippet');
     check(['snippet','module','example'].includes(format),'请选择输出方式。');
     const out=({timer,gpio,delay,uart})[a.tab](c,a,format==='snippet');
-    const headers=[c.header,'stdint.h'];
-    if(a.tab==='delay')headers.push('intrins.h');
-    const required=headers.map(h=>'#include <'+h+'>');
-    if(format==='snippet')return {...out,headers,code:out.body.join('\n')+'\n'};
+    const irq=(a.tab==='timer'||a.tab==='uart')&&a[a.tab].irq;
+    const {headers,required,hasIsr}=dependencies(a,c.header,irq);
+    if(format==='snippet')return {...out,headers,hasIsr,code:out.body.join('\n')+'\n'};
     if(format==='module'){
       const file=a.file??'c';
       check(file==='c'||file==='h','请选择模块源文件或头文件。');
@@ -465,7 +476,7 @@ function factory(){
       const code=file==='h'
         ?['#ifndef '+guard,'#define '+guard,'','#include <stdint.h>','',...out.prototypes,'','#endif']
         :[...required,include,'',...out.body];
-      return {...out,headers,include,filename:base+'.'+file,code:code.join('\n')+'\n'};
+      return {...out,headers,hasIsr,include,filename:base+'.'+file,code:code.join('\n')+'\n'};
     }
     const code=[...required,'',...out.body];
     code.push('','void main(void)','{');
@@ -474,9 +485,9 @@ function factory(){
     if(a.tab==='delay')code.push('        '+out.call);
     if(out.loop)code.push('        '+out.loop);
     code.push('    }','}');
-    return {...out,code:code.join('\n')+'\n'};
+    return {...out,headers,hasIsr,code:code.join('\n')+'\n'};
   }
-  return {profile,generate,modes,portName,pinName,timing,loops,uartOptions,uartTiming};
+  return {profile,generate,modes,portName,pinName,timing,loops,uartOptions,uartTiming,isr,dependencies,includeName,compat};
 }
-module.exports={factory,...factory()};
+module.exports={factory,...factory(require('./stc-compat'))};
 

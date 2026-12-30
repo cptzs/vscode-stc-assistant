@@ -66,6 +66,12 @@ article{min-width:0;min-height:0;display:flex;flex-direction:column}
 .math .tag{align-self:flex-start;margin-left:6px}
 .math .desc{display:block;margin-top:3px}
 .math p{margin:14px 0;line-height:1.65}
+.compat{padding:0 14px 14px;overflow-wrap:anywhere}
+.compat p{line-height:1.6;margin:12px 0}
+.compat code{font-family:var(--vscode-editor-font-family,monospace);color:var(--vscode-textPreformat-foreground,var(--blue))}
+.compat .rule{padding-inline:0;min-height:44px}.compat .grow{white-space:normal}
+.compat details{padding:6px 0 8px 6px}.compat summary{cursor:pointer}
+.compat .detail{padding:3px 4px 2px 15px}.compat .danger{font-weight:600}
 .empty{text-align:center;margin:36px 12px;color:var(--soft);overflow-wrap:anywhere}
 #bottom{padding:10px 14px;min-height:52px}#selection{margin-left:auto;justify-content:flex-end}
 #message{min-height:26px;padding:8px 0 0;overflow-wrap:anywhere}#message.bad,.danger{color:var(--error)}
@@ -139,7 +145,10 @@ function client(){
   let data,view=['all'],busy=false,files=[],sel=new Set(),map=new Map(),last='',dragging,commit;
   const type=()=>view[0],value=()=>view[1],inGroup=()=>type()==='group'?value():'';
   const folder=()=>type()==='folder'?value():'.';
-  const choose=(v)=>{view=v;sel.clear();last='';$('search').value='';render();};
+  const choose=(v)=>{
+    if(type()==='compatibility'||v[0]==='compatibility')msg('');
+    view=v;sel.clear();last='';$('search').value='';render();
+  };
   function post(action,args={}){
     if(busy)return;
     busy=true;$('layout').inert=true;$('actions').inert=true;$('editName').inert=true;
@@ -281,6 +290,49 @@ function client(){
     else if(rows[1].supported)box.append(el('p','small','浮点运算的舍入和特殊值可能与软件库有差异。需要对照时，可单独关闭对应选项。'));
     $('rows').replaceChildren(box);
   }
+  function renderCompatibility(){
+    files=[];sel.clear();clear('selection','choice','extras');
+    const plan=data.compatibility,box=el('section','compat');
+    $('rows').replaceChildren(box);
+    $('counter').textContent=plan?plan.files.length+' 个文件':'';
+    $('hint').textContent=plan?'确认前不写入文件。':'仅扫描当前工程的源文件与头文件。';
+    const preview=()=>post('compatPreview');
+    const intro=el('p','small');
+    intro.append('让微软 C/C++ 识别特殊声明。编译时保留原中断号、寄存器组和位地址。');
+    box.append(intro);
+    if(!plan){
+      const example=el('p','row wrap');
+      example.append(el('code','','void Tick(void) interrupt 1 using 2'),icon('arrow'),el('code','','void Tick(void) INTERRUPT(1) USING(2)'));
+      box.append(example,el('p','small','按需添加或升级原版 stc_compat.h。先预览文件清单和差异，再决定是否应用。'));
+      button('selection','预览转换','code',preview,'primary');
+      return;
+    }
+    const {token,files:changes,issues}=plan,blocked=issues.some(i=>i.blocking);
+    button('extras','重新预览','refresh',preview,'ghost');
+    if(changes.length){
+      box.append(el('p','',plan.count?'将转换 '+plan.count+' 处声明。':'仅补充兼容头文件或引用。'));
+      changes.forEach((f,index)=>{
+        const row=el('div','rule');
+        row.append(el('span','tag',f.create?'新增':'修改'),el('strong','grow',f.path));
+        button(row,'查看差异','code',()=>post('compatDiff',{token,index}),'ghost','查看 '+f.path+' 的差异');
+        box.append(row);
+        if(f.changes?.length){
+          const detail=el('details','small');
+          detail.append(el('summary','',f.changes.length+' 项变更'));
+          for(const c of f.changes)detail.append(el('div','detail',(c.line?'第 '+c.line+' 行　':'')+c.message));
+          box.append(detail);
+        }
+      });
+    }else if(!issues.length)box.append(el('p','','当前工程无需转换，未修改文件。'));
+    if(issues.length){
+      box.append(el('p',blocked?'danger':'',blocked?'存在冲突，无法应用。请处理后重新预览。':'以下内容保持原样，请手动核对。'));
+      for(const i of issues)box.append(el('div','detail '+(i.blocking?'danger':'small'),
+        i.path+(i.line?' · 第 '+i.line+' 行':'')+'　'+i.message));
+    }
+    const canApply=changes.length&&!blocked;
+    button('selection',canApply?'取消':'关闭预览',null,()=>post('compatCancel',{token}));
+    if(canApply)button('selection','应用转换','edit',()=>post('compatApply',{token}),'primary');
+  }
   function renderFiles(){
     const a=type(),g=inGroup(),isRule=['includes','missing'].includes(a),canEdit=!['excluded','inactive'].includes(a);
     const raw=a==='includes'?data.includes:a==='missing'?data.missing:a==='inactive'?data.inactive:a==='excluded'?data.excluded:
@@ -380,6 +432,7 @@ function client(){
     };
     link('shortcuts','全部文件','file',['all'],data.files.length);
     link('shortcuts','硬件加速','chip',['acceleration']);
+    link('shortcuts','兼容宏转换','code',['compatibility']);
     link('shortcuts','未加入','offline',['inactive'],data.inactive.length);
     link('shortcuts','已排除','restore',['excluded'],data.excluded.length);
     link('shortcuts','头文件路径','link',['includes'],data.includes.length);
@@ -389,9 +442,10 @@ function client(){
     for(const d of data.folders)link('dirs',folderName(d),'folder',['folder',d]);
     if(!title)return choose(['all']);
     $('title').textContent=title;$('title').title=title;
-    const math=type()==='acceleration';
-    $('bar').hidden=math;$('miniActions').hidden=math;
-    $('rows').setAttribute('aria-label',math?'硬件加速设置':'文件列表');
+    const math=type()==='acceleration',compat=type()==='compatibility';
+    $('bar').hidden=math||compat;$('miniActions').hidden=math||compat;
+    $('rows').setAttribute('aria-label',math?'硬件加速设置':compat?'兼容宏转换':'文件列表');
+    if(compat)return renderCompatibility();
     if(math)return renderAcceleration();
     listActions();renderFiles();
   }
@@ -399,7 +453,7 @@ function client(){
   $('scope').onchange=()=>choose(JSON.parse($('scope').value));
   $('search').oninput=()=>{last='';renderFiles();};
   document.addEventListener('keydown',e=>{
-    if(type()==='acceleration'||e.isComposing||busy||!data||$('dialog').open||e.target.closest('select,input:not([type=checkbox]),textarea'))return;
+    if(['acceleration','compatibility'].includes(type())||e.isComposing||busy||!data||$('dialog').open||e.target.closest('select,input:not([type=checkbox]),textarea'))return;
     if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='a'&&!['missing','includes'].includes(type())){
       e.preventDefault();sel=new Set(files);sync();return;
     }
@@ -419,7 +473,7 @@ function client(){
     if(m.view)view=m.view;
     render();
     const reminder=data?.missing.length?'请先检查失效引用。':data&&!data.files.some(f=>/\.c$/i.test(f))?'编译前请先添加 C 源文件。':'';
-    msg(m.error||[m.note,reminder].filter(Boolean).join(' ')||'修改自动保存到 stc.json',!!m.error);
+    msg(m.error||[m.note,reminder].filter(Boolean).join(' ')||(type()==='compatibility'?'':'修改自动保存到 stc.json'),!!m.error);
   });
   post('ready');
 }

@@ -2,106 +2,21 @@
 const v=require('vscode'),fs=require('node:fs/promises'),path=require('node:path'),templates=require('./templates');
 const p=require('./project');
 const kinds={newC:'C 源文件',newH:'头文件',newFolder:'文件夹',deleteFolder:'删除空文件夹',renameFile:'重命名文件',removeFile:'从工程移除'};
-const equals=(a,b)=>p.key(a)===p.key(b);
-const matches=(a,b)=>p.pattern(p.safe(a,true)).test(b);
 const uri=(root,name)=>v.Uri.file(path.join(root,name));
-const reason='请在当前工程内选择普通目录或源文件。';
-const exists=async f=>fs.lstat(f).catch(e=>{if(e.code!=='ENOENT')throw e;});
-function leaf(text,ext=''){
-  if(typeof text!=='string'||!text||text!==text.trim()||/[<>:"/\\|?*\x00-\x1f]/.test(text)||
-    text.startsWith('.')||text.endsWith('.')||text.length>120||/^(?:prn|aux|nul|con|conin\$|conout\$|lpt[1-9¹²³]|com[1-9¹²³])(?:\.|$)/i.test(text))throw Error('请输入有效的单个文件或文件夹名，不含路径。');
-  if(!ext){if(p.skip.has(p.key(text)))throw Error('这是保留目录名。');return text;}
-  if(!path.extname(text))return text+ext;
-  if(!equals(path.extname(text),ext))throw Error('请保留 '+ext+' 扩展名。');
-  return text;
-}
-function enlisted(raw,name){
-  if(raw.exclude?.some(s=>matches(s,name)||matches(s,name+'/')))throw Error('该路径在排除范围中，请先在工程管理中恢复排除项。');
-}
-function addFile(raw,name){
-  enlisted(raw,name);
-  if(/\.c$/i.test(name)){
-    if(raw.sources&&!raw.sources.some(g=>matches(g,name)))raw.sources.push(name);
-  }else{
-    const dir=path.posix.dirname(name);
-    if(dir!=='.'&&!raw.includePaths?.some(x=>equals(p.safe(x),dir)))(raw.includePaths??=[]).push(dir);
+const rules=require('./project-rules');
+const {equals,reason,leaf,change,changesIn,guard,exists,addFile,enlisted}=rules;
+const buffer=(root,file)=>v.workspace.textDocuments.find(d=>d.uri.scheme==='file'&&equals(d.uri.fsPath,path.join(root,file)))?.getText();
+async function documents(root,edits){
+  const result=[];
+  for(const {file,text,changes,saveAs} of edits){
+    const doc=await v.workspace.openTextDocument(uri(root,file));
+    if(doc.isDirty||text!==doc.getText())throw Error('请先检查编码并保存 '+file+'。');
+    result.push({doc,changes,saveAs,version:doc.version});
   }
-}
-function change(raw,action,before,after){
-  const explicit=g=>!/[?*]/.test(g)&&equals(p.safe(g),before);
-  if(action==='newFolder')return enlisted(raw,after);
-  if(raw.groups&&['removeFile','renameFile'].includes(action)){
-    for(const g of raw.groups)g.files=action==='removeFile'?g.files.filter(n=>!explicit(n)):g.files.map(n=>explicit(n)?after:n);
-  }
-  if(action==='deleteFolder'){
-    if(raw.includePaths)raw.includePaths=raw.includePaths.filter(s=>!equals(p.safe(s),before));
-  }else if(action==='removeFile'){
-    if(raw.sources)raw.sources=raw.sources.filter(g=>!explicit(g));
-    if(/\.lib$/i.test(before)){
-      if(raw.libraries)raw.libraries=raw.libraries.filter(n=>!explicit(n));
-    }else (raw.exclude??=[]).push(before);
-  }else if(action==='renameFile'){
-    enlisted(raw,after);
-    if(/\.lib$/i.test(before))raw.libraries=raw.libraries.map(n=>explicit(n)?after:n);
-    if(/\.c$/i.test(before)){
-      if(raw.sources)raw.sources=raw.sources.map(g=>explicit(g)?after:g);
-      addFile(raw,after);
-    }
-  }else addFile(raw,after);
-}
-async function guard(root,absolute,folder){
-  const rel=p.safe(p.slash(path.relative(root,absolute))||'.');
-  let at=root;
-  if(!(await fs.lstat(root)).isDirectory()||!equals(await fs.realpath(root),root))throw Error(reason);
-  if(rel!=='.')for(const part of rel.split('/')){
-    if(part.startsWith('.')||p.skip.has(p.key(part)))throw Error(reason);
-    at=path.join(at,part);
-    const s=await fs.lstat(at);
-    if(s.isSymbolicLink()||((folder||!equals(at,absolute))?!s.isDirectory():!s.isFile()||s.nlink!==1))throw Error(reason);
-    if(s.isDirectory()&&await exists(path.join(at,'stc.json')))throw Error('不能跨越嵌套工程。');
-  }
-  if(!equals(await fs.realpath(at),absolute))throw Error(reason);
-  return rel;
-}
-function changesIn(text,cfg,source,oldName,newName,move){
-  const rename=move?.map||((s)=>s===oldName?newName:s),dest=rename(source);
-  const edits=[],pattern=/^([ \t]*#[ \t]*include[ \t]*)(["<])([^">\r\n]+)[">]/gm;
-  const next=move?.next||{...cfg,headers:cfg.headers.map(rename)};
-  // Mask comments while keeping every UTF-16 offset stable for WorkspaceEdit.
-  const code=text.replace(/"(?:\\[^\r\n]|[^"\\\r\n])*"|'(?:\\[^\r\n]|[^'\\\r\n])*'|\/\/[^\r\n]*|\/\*[\s\S]*?(?:\*\/|$)/g,
-    token=>token.startsWith('/')?token.replace(/[^\r\n]/g,' '):token);
-  for(const m of code.matchAll(pattern)){
-    if(m[0].at(-1)!==(m[2]==='"'?'"':'>'))continue;
-    const from=p.lookup(cfg,source,m[3],m[2]==='"');
-    const target=from&&rename(from),quoted=m[2]==='"';
-    const lookup=s=>p.lookup(next,dest,s,quoted);
-    if(lookup(m[3])===target)continue;
-    if(!target)throw Error(source+' 的 '+m[3]+' 将被同名头文件遮挡，请先调整引用。');
-    const options=[m[3].replace(/[^/\\]+$/,()=>path.posix.basename(target)),
-      target,...(quoted?[path.posix.relative(path.posix.dirname(dest),target)]:[]),
-      ...next.includePaths.map(base=>path.posix.relative(base,target))];
-    const name=options.find(x=>lookup(x)===target);
-    if(!name)throw Error(source+' 的头文件查找顺序有歧义，请先调整引用。');
-    const at=m.index+m[1].length+1;
-    edits.push({at,end:at+m[3].length,name});
-  }
-  return edits;
+  return result;
 }
 async function rewrite(root,cfg,from,to,move){
-  const plan=[];
-  if(!move&&!/\.h$/i.test(from))return plan;
-  for(const file of [...cfg.sources,...cfg.headers]){
-    const u=uri(root,file);
-    const open=v.workspace.textDocuments.find(d=>equals(d.uri.fsPath,u.fsPath));
-    const text=open?open.getText():(await fs.readFile(u.fsPath,'utf8')).replace(/^\uFEFF/,'');
-    const changes=changesIn(text,cfg,file,from,to,move);
-    if(!changes.length)continue;
-    const doc=open||await v.workspace.openTextDocument(u);
-    if(doc.isDirty||text!==doc.getText()||text.includes('\uFFFD'))throw Error('请先检查编码并保存 '+file+'。');
-    await guard(root,u.fsPath,false);
-    plan.push({doc,changes,version:doc.version});
-  }
-  return plan;
+  return documents(root,await rules.references(root,cfg,from,to,move,f=>buffer(root,f)));
 }
 const docRange=(doc,a,b)=>new v.Range(doc.positionAt(a),doc.positionAt(b));
 async function perform(root,item,action,ready=()=>true,prompt=v.window){
@@ -193,4 +108,4 @@ function attach(ctx,dirs,ui,out,refresh){
     finally{working=false;refresh();}
   }));
 }
-module.exports={attach,perform,leaf,change,changesIn,guard,exists,addFile,enlisted,rewrite,docRange};
+module.exports={attach,perform,leaf,change,changesIn,guard,exists,addFile,enlisted,rewrite,docRange,documents,buffer};

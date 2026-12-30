@@ -15,7 +15,7 @@ const fake={
 const load=Module._load;
 Module._load=function(n,...args){return n==='vscode'?fake:load.call(this,n,...args);};
 const ctx={subscriptions:[],workspaceState:{get:k=>state.get(k),update:(k,v)=>state.set(k,v)}};
-const out=require('../messages').create(ctx),ui=require('../display').display(ctx,out);
+const out=require('../messages').create(ctx,require('../overview').create),ui=require('../display').display(ctx,out);
 Module._load=load;
 const latest=()=>sent.filter(s=>s.type==='reset').at(-1);
 view={visible:true,webview:{onDidReceiveMessage:cb=>{receive=cb;return sub;},postMessage:s=>{sent.push(structuredClone(s));}},

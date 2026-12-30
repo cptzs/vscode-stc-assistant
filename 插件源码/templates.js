@@ -1,6 +1,7 @@
 'use strict';
 const path=require('node:path'),crypto=require('node:crypto'),fs=require('node:fs/promises');
 const {devices,config,pattern,key,safe}=require('./project');
+const compat=require('./stc-compat');
 function headerText(guard,decl=''){
   return '#ifndef '+guard+'\n#define '+guard+'\n\n#include <stdint.h>\n\n'+decl+'#endif\n';
 }
@@ -15,12 +16,13 @@ function fileText(rel,kind){
 }
 function main(target){
   if(!Object.hasOwn(devices,target))throw Error('请选择芯片型号。');
-  return ['#include <'+devices[target].header+'>','#include <stdint.h>','','void main()','{','    while (1)','    {','    }','}',''].join('\n');
+  return ['#include <'+devices[target].header+'>','#include <stdint.h>','#include "'+compat.file+'"','','void main()','{','    while (1)','    {','    }','}',''].join('\n');
 }
 function example(target){
   return {
     'stc.json':JSON.stringify({target,layout:'modular',sources:['src/**/*.c','drivers/**/*.c'],includePaths:['include','drivers'],exclude:[],libraries:[]},null,2)+'\n',
-    'src/main.c':main(target)
+    'src/main.c':main(target),
+    [compat.file]:compat.header
   };
 }
 async function create(dir,target){

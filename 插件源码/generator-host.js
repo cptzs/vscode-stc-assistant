@@ -12,7 +12,7 @@ async function context(dir){
     if(typeof cfg.name==='string'&&cfg.name.trim())title=cfg.name.trim().slice(0,100);
     try{
       const c=await flash.read(dir,target);
-      flash.validate(c,target,true);
+      flash.validateStored(c,target,true);
       hz=c.ircHz;
     }catch{note='下载参数无效，请自行核对时钟。';}
   }catch{note='无法读取工程型号，请检查当前工程的 stc.json。';}
@@ -55,7 +55,7 @@ function attach(ctx,register,current,onDidSelectProject){
     const receiver=win.webview.onDidReceiveMessage(async m=>{
       if(!m||win!==panel||!v.workspace.isTrusted)return;
       if(m.action==='ready'||m.action==='project')return refresh(win,true);
-      if(!win.visible||!(m.action==='export'||(m.action==='copy'&&['code','call'].includes(m.part))))return;
+      if(!win.visible||!(m.action==='export'||(m.action==='copy'&&['code','call','compat'].includes(m.part))))return;
       const dir=current();
       async function stillCurrent(){
         const info=await context(dir);
@@ -71,8 +71,9 @@ function attach(ctx,register,current,onDidSelectProject){
         if(!await stillCurrent())return;
         const r=tools.generate(m.input);
         if(m.action==='copy'){
-          if(typeof r[m.part]!=='string')throw Error();
-          await v.env.clipboard.writeText(r[m.part]);
+          const text=m.part==='compat'?g.compat.header:r[m.part];
+          if(typeof text!=='string'||(m.part==='compat'&&!r.headers.includes(g.compat.file)))throw Error();
+          await v.env.clipboard.writeText(text);
           send(win,{type:'copied',part:m.part});
           return;
         }

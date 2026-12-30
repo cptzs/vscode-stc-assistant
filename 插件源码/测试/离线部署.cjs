@@ -28,8 +28,8 @@ async function main(){
   for(const [name,sha] of Object.entries(inc.files))assert.equal(dist.sha(read('include/'+name)),sha);
   assert.equal(local.serve,undefined);
   for(const f of ['site','site-manifest.json','../bridge.js'])assert.equal(fs.existsSync(path.join(local.root,f)),false);
-  const ids=pkg.contributes.commands.map(c=>c.command);
-  assert.ok(ids.includes('stcAssistant.export')&&ids.includes('stcAssistant.import'));
+  const ids=[...pkg.contributes.commands,...require('../mcu.package.json').contributes.commands].map(c=>c.command);
+  assert.ok(ids.includes('stcAssistant.export')&&ids.includes('mcuAssistant.import'));
   assert.doesNotMatch(JSON.stringify(pkg),/stcAssistant\.(web|closeBridge)"/);
   const base=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'stc-headers-'));
   assert.equal(await local.headers(base),inc.version);

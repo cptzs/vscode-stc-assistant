@@ -6,19 +6,21 @@ $utf8=[Text.UTF8Encoding]::new($false,$true)
 $serial=$null
 try {
   $cfg=$inputStream.ReadLine()
-  if($cfg -cnotmatch '^OPEN (COM[1-9]\d{0,3}) (\d{3,7}) ([78]) (None|Even|Odd) (One|Two)$'){throw 'Invalid port configuration'}
+  if($cfg -cnotmatch '^OPEN (COM[1-9]\d{0,3}|LOOP) (\d{3,7}) ([78]) (None|Even|Odd) (One|Two)$'){throw 'Invalid port configuration'}
   $port=$Matches[1];$baud=[int]$Matches[2];$bits=[int]$Matches[3]
   $parity=[System.IO.Ports.Parity]$Matches[4]
   $stops=[System.IO.Ports.StopBits]$Matches[5]
   if($baud -notin @(${require('./baud-rates').rates.join(',')})){throw 'Invalid baud rate'}
-  $serial=[System.IO.Ports.SerialPort]::new($port,$baud,$parity,$bits,$stops)
-  $serial.Handshake=[System.IO.Ports.Handshake]::None
-  $serial.DtrEnable=$false
-  $serial.RtsEnable=$false
-  $serial.ReadTimeout=250
-  $serial.WriteTimeout=2000
-  $serial.ReadBufferSize=65536
-  $serial.Open()
+  if($port -ne 'LOOP'){
+    $serial=[System.IO.Ports.SerialPort]::new($port,$baud,$parity,$bits,$stops)
+    $serial.Handshake=[System.IO.Ports.Handshake]::None
+    $serial.DtrEnable=$false
+    $serial.RtsEnable=$false
+    $serial.ReadTimeout=250
+    $serial.WriteTimeout=2000
+    $serial.ReadBufferSize=65536
+    $serial.Open()
+  }
   [Console]::WriteLine('OPENED')
   $buffer=New-Object byte[] 16384
   $request=$inputStream.ReadLineAsync()
@@ -35,10 +37,12 @@ try {
         }catch{[Console]::WriteLine('ENCODING');$request=$inputStream.ReadLineAsync();continue}
       }
       if($data.Length -lt 1 -or $data.Length -gt 16384){throw 'Invalid length'}
-      $serial.Write($data,0,$data.Length)
+      if($null -ne $serial){$serial.Write($data,0,$data.Length)}
       [Console]::WriteLine('TX '+[Convert]::ToBase64String($data))
+      if($port -eq 'LOOP'){[Console]::WriteLine('RX '+[Convert]::ToBase64String($data))}
       $request=$inputStream.ReadLineAsync()
     }
+    if($port -eq 'LOOP'){[Threading.Thread]::Sleep(5);continue}
     if(!$serial.IsOpen){throw 'Port closed'}
     $available=$serial.BytesToRead
     if($available -gt 0){
@@ -53,4 +57,3 @@ try {
   if($null -ne $serial){$serial.Dispose()}
   [Console]::WriteLine('CLOSED')
 }`;
-

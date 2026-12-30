@@ -20,16 +20,23 @@ async function run(){
   fs.writeFileSync(fixture,original);
   const expected=Buffer.from(original);
   for(const [a,m] of im.pages)for(const [i,v] of m)expected[a-0xfc0000+i]=v;
+  if(!isF){
+    scenario(id,'minimum');
+    const info=await sw.inspect(t,600);
+    assert.equal(info.partition,0);assert.equal(info.limit,big?249856:130048);
+    assert.equal(info.begin,big?0xfc3000:0xfe0400);assert.equal(info.end,0xfffe00);
+    assert(!verify().some(p=>[0x92,0x93].includes(p[1])));
+  }
   scenario(id);
   const {createTask}=require(path.join(process.env.PLUGIN_UNDER_TEST,'task'));
   // Stop at a read boundary, then during a committed erase of a full image.
   const stopBefore=createTask(msg=>{if(!stopBefore.stopping()&&msg.startsWith('双读扇区'))stopBefore.stop();});
-  await assert.rejects(sw.program(c,hex,stopBefore),e=>e.code==='STC_STOP');
+  await assert.rejects(sw.program(c,hex,stopBefore),e=>e.code==='MCU_STOP');
   assert(!verify().some(p=>p[1]===0x92||p[1]===0x93));assert.deepEqual(fs.readFileSync(fixture),original);
   const stopDuring=createTask(()=>{}),protect=stopDuring.protect;
   stopDuring.protect=()=>{protect();stopDuring.stop();};
   const r=await sw.program(c,hex,stopDuring);assert(stopDuring.didWrite());
-  assert.throws(stopDuring.check,e=>e.code==='STC_STOP');
+  assert.throws(stopDuring.check,e=>e.code==='MCU_STOP');
   console.log('PASS safe SWD stop before erase and after commit',t);
   assert.equal(r.written,isF?1:2);assert.equal(r.verified,r.written*512);assert.equal(r.running,true);
   assert.deepEqual(fs.readFileSync(fixture),expected);

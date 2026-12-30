@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>单片机开发助手 · 组件管理</title>
+<style>
+:root{color-scheme:dark;--bg:#17191d;--card:#202328;--sep:#34393f;--fg:#edf1f6;--dim:#acb3c0;--accent:#80c3ff;--green:#77d7b7}
+*{box-sizing:border-box}body{margin:0 auto;padding:26px 24px;max-width:1130px;font:14px/1.55 "Segoe UI","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--fg)}
+header,.line,.tools,.row,footer{display:flex;align-items:center;gap:12px}header,.line,footer{justify-content:space-between}header{margin:0 0 22px}h1{font-size:24px;margin:3px 0}h2{font-size:15px;margin:0}p{margin:4px 0;color:var(--dim)}small{color:var(--dim);font-size:12px}.tag{background:#273949;color:var(--accent);font-size:12px;padding:4px 9px;border-radius:4px}button,select,input{font:inherit;cursor:pointer}button,select{background:#2e3239;color:var(--fg);padding:6px 12px;border:1px solid #424954;border-radius:5px}button:hover{border-color:var(--accent)}button.go{background:#166fab;border-color:#147cc3;color:white}
+main{display:grid;grid-template-columns:256px 1fr;gap:24px;align-items:start}aside{border:1px solid var(--sep);border-radius:8px;padding:16px;background:var(--card)}aside select{width:100%;margin:9px 0 13px}label{display:flex;align-items:center;gap:8px;padding:5px 0}input{accent-color:#2996e4;width:15px;height:15px;margin:0}hr{border:0;border-top:1px solid var(--sep);margin:15px 0}.tools{flex-wrap:wrap;gap:6px}.tools button{padding:5px 9px;font-size:13px}#cards{border-top:1px solid var(--sep);margin-top:12px}.row{border-bottom:1px solid var(--sep);padding:12px 0}.icon{color:#b9c8d6;background:#282d34;border:1px solid #393e46;text-align:center;line-height:36px;border-radius:7px;min-width:42px;font:600 12px/36px Consolas,monospace}.row>div:nth-child(2){flex:1}.row b{font-size:14px}.row small{display:block}.state{font-size:13px;color:var(--green);text-align:right}.new{color:var(--accent)}.hold{color:var(--dim)}.line{flex-wrap:wrap}footer{margin-top:20px;background:var(--card);border-radius:8px;padding:14px 16px;flex-wrap:wrap}#summary{font-size:15px}#plan{margin-top:12px;padding:14px 20px;border-left:3px solid var(--accent);background:var(--card)}#plan ol{padding-left:20px;margin:8px 0}.note{font-size:12px;margin-top:14px}#mode{margin:0;width:auto;max-width:100%}
+@media(max-width:750px){body{padding:14px}main{display:block}aside{margin-bottom:18px}header{flex-wrap:wrap}.icon{display:none}.row{gap:7px}.state{max-width:100px}.row small{font-size:11px}}
+</style>
+<header><div><small>单片机开发助手　/　开发环境</small><h1>组件管理</h1><p>按芯片型号和开发任务选择所需组件</p></div><span class="tag">交互样例 · 不执行安装</span></header>
+<main><aside>
+<h2>目标芯片</h2><select id="chip" aria-label="目标芯片"><optgroup label="STM32"><option>STM32F103RCT6</option><option value="STM32F407VGT6">STM32F407VGT6 · 规划</option><option value="STM32H743VIT6">STM32H743VIT6 · 规划</option></optgroup><optgroup label="STC"><option>STC8A8K64D4</option><option>STC32F12K54</option><option>STC32G12K128</option><option>STC32G144K246</option></optgroup></select>
+<div id="source"><h2>工程来源</h2><select id="origin" aria-label="工程来源"><option>新建 HAL 工程</option><option>导入 · 已含完整驱动</option></select></div>
+<h2>开发任务</h2>
+<label><input type="checkbox" checked disabled>编辑与工程管理</label>
+<label><input type="checkbox" id="build" checked>编译与链接</label>
+<label><input type="checkbox" id="flash" checked>下载到芯片</label>
+<label><input type="checkbox" id="debug" checked>源码调试</label>
+<label><input type="checkbox" id="gen"><span id="genName">用 CubeMX 生成工程</span></label>
+<hr><h2>快速选择</h2><div class="tools" style="margin-top:10px"><button id="edit">仅编辑</button><button id="normal">编译下载</button><button id="all">含调试</button></div>
+<hr><small id="hint"></small>
+</aside>
+<section><div class="line"><h2>组件清单</h2><select id="mode" aria-label="模拟环境"><option>复用已有工具</option><option>全新环境</option><option>离线导入</option></select></div>
+<div id="cards"></div><label style="margin:10px 0;color:var(--dim)"><input id="more" type="checkbox">显示本次不需要的组件</label>
+</section></main>
+<footer><div><strong id="summary" aria-live="polite"></strong><small id="detail" style="display:block"></small></div><div class="tools"><button id="reset">重置</button><button class="go" id="preview">查看安装顺序</button></div></footer>
+<div id="plan" hidden></div><p class="note">所有状态用于演示，未检测本机。容量为样本目录占用，实际下载量因版本和来源而异。厂商资源按各自的许可与使用确认单独处理。</p>
+<script>
+const $=id=>document.getElementById(id)
+let list=[]
+function render(){
+const chip=$('chip').value,arm=chip.startsWith('STM'),eight=chip.startsWith('STC8'),mode=$('mode').selectedIndex
+const family=chip.slice(5,7),sizes={F1:'293.4',F4:'1,674.0',H7:'1,142.7'}
+$('source').hidden=!arm
+const d=$('debug'),b=$('build'),f=$('flash')
+d.disabled=eight
+if(eight)d.checked=false
+if(d.checked)b.checked=f.checked=true
+b.disabled=f.disabled=d.checked
+$('genName').textContent=arm?'用 CubeMX 生成工程':'用 AiCube 生成工程'
+$('hint').textContent=eight?'STC8A8K64D4 只需串口下载。当前没有源码调试后端。':arm?'F5 会自动编译、下载。仅需要编译时可以取消下载和调试。':'F5 使用 Link1D。普通下载可以使用串口、USB 或 SWD。'
+const build=b.checked,flash=f.checked,debug=d.checked
+if(family==='F4')$('hint').textContent='规划验证 · Cortex-M4F，1 MiB Flash，12 个不等长扇区。存储概览将区分 SRAM 和 CCM。'
+if(family==='H7')$('hint').textContent='规划验证 · 单核 Cortex-M7，双 Bank 共 2 MiB Flash。按内存域统计，外部存储单独适配。'
+list=[]
+function push(icon,name,desc,need,exists=false){
+const state=!need?'无需安装':icon==='MCU'?'已安装':mode===0&&exists?'复用本机':mode===2?'从本地导入':'待安装'
+list.push({icon,name,desc,need,state,install:need&&icon!=='MCU'&&!(mode===0&&exists)})
+}
+push('MCU','单片机开发助手','工作台、组件管理、项目树、串口助手',true)
+push(arm?'STM':'STC',arm?'STM助手':'STC助手','平台扩展 · 构建、下载、调试与工程识别',true)
+push('DEV',arm?'STM32'+family+' 器件支持':eight?'STC8A 器件支持':chip.startsWith('STC32G')?'STC32G 器件支持':'STC32F 器件支持',chip+' · 存储布局、目标识别和工程模板',true)
+if(arm){
+push('C/C++','Microsoft C/C++','IntelliSense 与 cppdbg 调试支持',true,true)
+push('GCC','Arm GNU Toolchain','编译器、链接器与 GDB · 本机样本 1,116.8 MiB',build,true)
+push('MAKE','CMake 与 Ninja','工程配置、编译数据库与构建任务',build,true)
+const localDrivers=$('origin').selectedIndex===1
+if(localDrivers&&build)list.push({icon:'LIB',name:'工程内驱动',desc:'已包含 CMSIS、设备头文件、启动文件及用到的 HAL / LL 模块',need:true,install:false,state:'复用工程'})
+push(family,'STM32Cube'+family,'CMSIS、HAL、LL · 完整目录样本 '+sizes[family]+' MiB',(!localDrivers&&build)||$('gen').checked,true)
+push('SWD','OpenOCD','CMSIS-DAP 下载、调试和读回 · 本机样本 7.6 MiB',flash,true)
+push('MX','STM32CubeMX','可选生成器，已有 CMake 工程可以跳过',$('gen').checked,true)
+}else{
+push('INC','STC 芯片头文件库','寄存器定义与智能提示，统一管理',true,true)
+push('CLI',eight?'STC 官方编译器 · 8051':'STC 官方编译器 · 251','现有工具链缓存合计约 17.2 MiB',build,true)
+push('ISP','STC 下载与调试工具',eight?'newisp · 串口 ISP':'newisp 与 Link1D · 串口、USB、SWD',flash)
+push('AI','STC AiCube','可选官方工程生成器',$('gen').checked)
+}
+const need=list.filter(i=>i.need),add=need.filter(i=>i.install)
+$('cards').innerHTML=list.filter(i=>i.need||$('more').checked).map(i=>'<div class="row"><div class="icon">'+i.icon+'</div><div><b>'+i.name+'</b><small>'+i.desc+'</small></div><span class="state '+(!i.need?'hold':i.install?'new':'')+'">'+i.state+'</span></div>').join('')
+$('summary').textContent=need.length+' 项需要　·　'+(need.length-add.length)+' 项可用　·　'+add.length+(mode===2?' 项待导入':' 项待安装')
+$('detail').textContent=mode===2?'离线检查清单，不访问网络':'按需复用，已有组件不会重复安装'
+$('plan').hidden=true
+}
+document.onchange=render
+function preset(on,debug){$('debug').checked=debug;$('build').checked=$('flash').checked=on;$('gen').checked=false;render()}
+$('edit').onclick=()=>preset(false,false)
+$('normal').onclick=()=>preset(true,false)
+$('all').onclick=()=>preset(true,true)
+$('reset').onclick=()=>{$('chip').selectedIndex=$('mode').selectedIndex=$('origin').selectedIndex=0;$('more').checked=false;preset(true,true)}
+$('preview').onclick=()=>{
+$('plan').innerHTML='<strong>'+($('mode').selectedIndex===2?'离线导入顺序':'安装顺序')+' · '+$('chip').value+'</strong><ol>'+list.filter(i=>i.install).map(i=>'<li>'+i.name+'</li>').join('')+'</ol><small>完成后核对所需工具和版本，保留用户已有安装。</small>'
+$('plan').hidden=false;$('plan').scrollIntoView({block:'nearest'})
+}
+render()
+</script></html>

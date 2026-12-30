@@ -41,11 +41,7 @@ function pattern(s){
   }
   return new RegExp('^'+str+'$','i');
 }
-function label(s){
-  if(typeof s!=='string'||!s.trim()||s!==s.trim()||s.length>80||/[\x00-\x1f\x7f]/.test(s))
-    throw Error('请输入 1 到 80 个字符的名称，首尾不留空格。');
-  return s;
-}
+const {label}=require('./project-groups');
 function validateGroups(raw){
   if(raw.name!==undefined)label(raw.name);
   if(raw.groups===undefined)return;
@@ -130,14 +126,7 @@ async function config(dir,{allowEmpty=false,inventory=false}={}) {
   if(new Set(libraries.map(key)).size!==libraries.length)throw Error('stc.json 中的库重复。');
   return {...(inventory?{all,missing}:{}),directories:[...dirs.values()].filter(d=>d!=='.'),target,chip,acceleration,sources:[...sources],headers:all.filter(s=>/\.h$/i.test(s)),includePaths,libraries,warnAt,raw};
 }
-function lookup(cfg,from,name,quoted=true){
-  const paths=quoted?[posix.dirname(from),...cfg.includePaths,'.']:[...cfg.includePaths,'.'];
-  for(const base of paths){
-    const full=posix.join(base,slash(name));
-    const actual=cfg.headers.find(s=>key(s)===key(full));
-    if(actual)return actual;
-  }
-}
+const {lookup}=require('./project-include');
 async function snapshot(dir,read){
   const cfg=await config(dir);
   const files=await Promise.all([...cfg.sources,...cfg.headers].map(async f=>{
@@ -187,7 +176,15 @@ async function snapshot(dir,read){
 async function stage(cache,snap,mode){
   const {dir,files,libs}=snap;
   const hash=crypto.createHash('sha256').update(JSON.stringify([dir,mode,files.map(f=>[f.path,f.alias]),libs.map(f=>f.path)])).digest('hex');
-  const dest=path.join(cache,hash);
+  // On Windows a 259-character working directory can make process
+  // creation fail with ENOENT even when the executable and folder exist.
+  // Shorten only the per-project cache key, never a source or output path.
+  let dest=path.join(cache,hash);
+  if(process.platform==='win32'&&path.resolve(dest).length>258){
+    dest=path.join(cache,hash.slice(0,32));
+    if(path.resolve(dest).length>258)
+      throw Error('STC 编译缓存目录过长，请缩短 VS Code 用户数据目录或 CLI 存储目录的路径。');
+  }
   await fs.mkdir(dest,{recursive:true});
   for(const f of files)await fs.writeFile(path.join(dest,f.alias),f.staged);
   for(const l of libs)await fs.writeFile(path.join(dest,l.alias),l.data);

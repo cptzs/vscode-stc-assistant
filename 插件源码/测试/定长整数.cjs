@@ -11,6 +11,16 @@ function inspect(cfg){
   const body=run('snippet'),c=run('module'),h=run('module','h'),full=run('example');
   assert(body.headers.includes('stdint.h'));
   assert.doesNotMatch(body.code,/^\s*#include|\bmain\s*\(/m);
+  const compat=require('../stc-compat');
+  const rawC=g.generate({...cfg,compat:false,format:'module',file:'c'});
+  const signatures=/^void (\w+)\(void\) interrupt (\d+)$/gm;
+  const hasIsr=!!rawC.code.match(signatures);
+  assert.equal(body.hasIsr,hasIsr);assert.equal(body.headers.includes(compat.file),hasIsr);
+  assert.equal(c.code.includes('#include "stc_compat.h"'),hasIsr);
+  assert.equal(full.code.includes('#include "stc_compat.h"'),hasIsr);
+  assert(!rawC.headers.includes(compat.file));assert(!rawC.files?.[compat.file]);
+  assert.equal(c.code.replace('#include "stc_compat.h"\n',''),rawC.code.replace(signatures,'void $1(void) INTERRUPT($2)'));
+  if(c.files)assert.equal(c.files[compat.file],hasIsr?compat.header:undefined);
   for(const item of [body,c,h,full]){
     typed(item.code);
     if(item.call)typed(item.call);
@@ -50,7 +60,7 @@ for(const target of g.targets){
  const p=g.plan(target);
  for(const unit of g.pwmOptions(p).units){
    const row=g.pwmOptions(p,unit,false).rows[0];
-   inspect({...base,tab:'pwm',unit,outputs:[{n:row.n,pin:row.pins[0],mode:'p',low:false,permille:500}],irq:false,fast:false,center:false,highHz:144000000,freq:14400,div:10,start:true});
+   for(const irq of [false,true])inspect({...base,tab:'pwm',unit,outputs:[{n:row.n,pin:row.pins[0],mode:'p',low:false,permille:500}],irq,kind:irq?'irq':'poll',fast:false,center:false,highHz:144000000,freq:14400,div:10,start:true});
  }
 }
 typed(require('../runtime').mathSource);

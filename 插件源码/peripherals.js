@@ -18,8 +18,9 @@ function components(basic, font, g){
  const withoutEA=s=>s.replace(/^[ \t]*EA\s*=\s*1;[^\n]*\n?/gm,'');
  function finish(x,a){
    const id=x.file,head=x.header,guard='STC_'+id.toUpperCase()+'_H';
-   const inc=`#include <${head}>\n#include <stdint.h>\n`,ih=`#include "${id}.h"`;
    const globals=(x.globals||'').trim(),body=x.body.trim(),stub=x.main.trim();
+   const {headers,required,hasIsr}=g.dependencies(a,head,a.kind!=='poll');
+   const inc=required.join('\n')+'\n',ih=`#include "${id}.h"`;
    const h=[`#ifndef ${guard}`,`#define ${guard}`,'','#include <stdint.h>','',...x.api,'','#endif',''].join('\n');
    const logic=(globals?globals+'\n\n':'')+body+'\n';
    const c=inc+ih+'\n\n'+logic,example=inc+'\n'+logic+'\n'+stub+'\n',main=inc+ih+'\n\n'+stub+'\n';
@@ -29,11 +30,13 @@ function components(basic, font, g){
    const warn=x.warn||[];
    if(!a.ea&&a.kind!=='poll')warn.unshift('总中断由主程序管理。未启用 EA 时，中断服务程序不会执行。');
    if(a.target==='STC32F12K54'&&!warn.some(w=>w.includes('F12')))warn.push('F12 使用现有 STC32G.H 兼容配置，请按实际封装核对引脚。');
-   return {...x,inc,base:id,include:ih,headers:[head,'stdint.h'],code:texts[key],key,texts,warn,globals,files:{[id+'.c']:c,[id+'.h']:h,'main.c':main}};
+   const files={[id+'.c']:c,[id+'.h']:h,'main.c':main};
+   if(headers.includes(g.compat.file))files[g.compat.file]=g.compat.header;
+   return {...x,inc,base:id,include:ih,headers,hasIsr,code:texts[key],key,texts,warn,globals,files};
  }
  function adc(a,p){
    const dma=a.kind==='once'||a.kind==='loop',repeat=a.kind==='loop'||a.kind==='irq'&&a.again;
-   const b=basic({...a,again:repeat,irq:a.kind==='irq',avg:dma?1:a.avg});
+   const b=basic({...a,again:repeat,irq:a.kind==='irq',avg:dma?1:a.avg},g.isr);
    const list=a.channels.slice().sort((x,y)=>x-y),n=list.length;
    b.main=withoutEA(b.main);b.file='adc';
    b.call=a.kind==='poll'?(n>1?'ADC_Init(); ADC_Scan(values);':`ADC_Init(); ADC_Read(${list[0]}, &values[0]);`):'ADC_Init(); ADC_Start();';
@@ -106,7 +109,7 @@ uint8_t ADC_Take(uint16_t *out)
     return state;
 }
 
-void ADC_DMA_ISR(void) interrupt 48
+${g.isr(a,'ADC_DMA_ISR',48)}
 {
     adcSavedSW = P_SW2; P_SW2 |= 0x80;
     if (!(DMA_ADC_STA & 1) || !adcBusy)
@@ -427,7 +430,7 @@ static uint8_t ${u}_Write(uint8_t addr, uint8_t value)
    method('Stop','void',access(stop,fast),type);
    method('SetCompare','uint8_t ch, uint16_t count',access([`if (count > ${ticks}U) count = ${ticks}U;`,'switch (ch)','{',...cases,...(status?['default: ok = 0; break;']:[]),'}'],status),ret);
    method('SetDuty','uint8_t ch, uint16_t permille',['uint16_t count;','if (permille > 1000U) permille = 1000U;',`count = (uint16_t)(((uint32_t)permille * ${ticks}UL + 500UL) / 1000UL);`,(status?'return ':'')+`${u}_SetCompare(ch, count);`],ret);
-   if(irq)body.push(`void ${u}_ISR(void) interrupt ${vec}\n{\n`+(p.a8?[...isr,'// 在此处理归零事件']:access([...isr,'// 在此处理更新事件'])).map(s=>'    '+s).join('\n')+'\n}');
+   if(irq)body.push(g.isr(a,u+'_ISR',vec)+'\n{\n'+(p.a8?[...isr,'// 在此处理归零事件']:access([...isr,'// 在此处理更新事件'])).map(s=>'    '+s).join('\n')+'\n}');
    const demo=`${u}_SetDuty(${outs[0].n}, 250);`,startLine=fast?`if (!${u}_Start()) { while (1) {} }`:`${u}_Start();`;
    const call=`${u}_Init();\n`+(start?'':'// ')+startLine;
    const main=`void main(void)\n{\n    ${call.replaceAll('\n','\n    ')}\n    // ${demo}  // 25%\n    while (1) {}\n}`;
@@ -445,7 +448,7 @@ function manyPWM(a,p){
    for(const r of groups){
      req(units.includes(r.unit)&&!used.has(r.unit),'请检查控制器选择。');
      used.add(r.unit);
-     const choice={...r,target:a.target,tab:'pwm',format:a.format,file:a.file,hz:a.hz,ea:groups.length===1&&a.ea,part:'body'};
+     const choice={...r,target:a.target,tab:'pwm',format:a.format,file:a.file,hz:a.hz,compat:a.compat,ea:groups.length===1&&a.ea,part:'body'};
      let g;
      try{g=pwm(choice,p);}catch(e){throw Error(r.unit+' · '+e.message);}
      for(const [pin,tag] of g.pins){
@@ -490,7 +493,7 @@ function manyPWM(a,p){
    }
    const ctl=hex(0x50|(phase?128:0)|(order==='LSB'?32:0)|(mode<<2)|[4,8,16].indexOf(div));
    const csLow=no?'':`P${cs} = 0;`,csHigh=no?'':`P${cs} = 1;`;
-   const b=basic({...a,irq:kind==='irq',route:1,cs:no?'manual':'20'});
+   const b=basic({...a,irq:kind==='irq',route:1,cs:no?'manual':'20'},g.isr);
    b.file=oled?'userlib_oled':'spi';
    b.warn=[];b.wires=used;
    if(!phase)b.warn.push('本机 SS '+label(ss)+' 需保持高电平，片选请接另一根线。');
@@ -582,7 +585,7 @@ void ${oled?'USER_OLED_RequestStop':'SPI_RequestStop'}(void)
     spiStop = 1;  // 完整发完当前帧
 }
 `:''}
-void SPI_DMA_ISR(void) interrupt 49
+${g.isr(a,'SPI_DMA_ISR',49)}
 {
     spiSW = P_SW2; P_SW2 |= 0x80;
     spiFlags = DMA_SPI_STA;

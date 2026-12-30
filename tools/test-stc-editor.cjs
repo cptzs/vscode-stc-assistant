@@ -1,0 +1,64 @@
+'use strict';
+const v=require('vscode'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+exports.run=async()=>{
+ const log=s=>fs.appendFileSync(path.join(__dirname,'../editor.log'),s+'\n');
+ const uri=v.Uri.joinPath(v.workspace.workspaceFolders[0].uri,'main.c'),wait=ms=>new Promise(r=>setTimeout(r,ms));
+ const until=async fn=>{for(let i=0;i<55;i++){if(await fn())return true;await wait(160);}return false;};
+ const errors=()=>v.languages.getDiagnostics(uri).filter(d=>d.severity===0);
+ try{
+   const shell=await v.extensions.getExtension('lidranger.mcu-assistant').activate();
+   await v.extensions.getExtension('lidranger.stc-assistant').activate();
+   await shell.scan();
+   const doc=await v.workspace.openTextDocument(uri);
+   const editor=await v.window.showTextDocument(doc);
+   assert(await until(()=>doc.languageId==='stc-c'),'Expected C51 interrupt declarations');
+   await wait(1600);
+   log('language '+doc.languageId+' formatter '+v.workspace.getConfiguration('editor',doc).get('defaultFormatter')+' initial errors '+errors().length);
+   const original=doc.getText();
+   const insertAt=original.lastIndexOf('}');
+   assert(insertAt>0);
+   const input=async text=>{
+     const e=new v.WorkspaceEdit();
+     e.replace(uri,new v.Range(new v.Position(0,0),doc.positionAt(doc.getText().length)),original.slice(0,insertAt)+text+original.slice(insertAt));
+     assert(await v.workspace.applyEdit(e));await wait(200);
+   };
+   const complete=async (s,name)=>{
+     await input(s+'\n');
+     const res=await v.commands.executeCommand('vscode.executeCompletionItemProvider',uri,doc.positionAt(insertAt+s.length));
+     const found=res.items.some(x=>(x.label.label||x.label)===name);
+     log(name+' suggestion '+found+' of '+res.items.length);return found;
+   };
+   const reg=await complete('P7M','P7M0'),fn=await complete('LED_','LED_Init');
+   const local=await complete('uint8_t firstDemo, counterDemo; coun','counterDemo');
+   await input('LED_In\n');
+   editor.selection=new v.Selection(doc.positionAt(insertAt+6),doc.positionAt(insertAt+6));
+   await v.commands.executeCommand('default:type',{text:'i'});
+   await wait(700);
+   await v.commands.executeCommand('acceptSelectedSuggestion');
+   const auto=doc.getText().slice(insertAt).startsWith('LED_Init');
+   log('automatic suggestion '+auto);
+   await input('P7 = ;\n');
+   const quick=await until(()=>errors().some(d=>d.source==='STC助手'));log('missing expression '+quick);
+   await input('missingVarDemo = 2;\n');
+   const compiler=await until(()=>errors().some(d=>d.source==='STC助手'&&d.message.includes('missingVarDemo')));
+   log('undeclared symbol '+compiler+' '+errors().map(x=>x.message.slice(0,95)).join(' '));
+   await input('uint8_t firstDemo, counterDemo; counterDemq = 2;\n');
+   assert(await until(()=>errors().some(d=>d.message.includes('counterDemq'))),'misspelt identifier');
+   const bad=errors().find(d=>d.message.includes('counterDemq'));
+   const fixes=await v.commands.executeCommand('vscode.executeCodeActionProvider',uri,bad.range,'quickfix');
+   const fix=fixes.find(a=>a.title==='改为 counterDemo');
+   log('quick fix '+!!fix);
+   assert(fix?.edit);assert(await v.workspace.applyEdit(fix.edit));
+   assert(await until(()=>!errors().length));
+   await input('P7=0x02;\n');
+   assert(await until(()=>!errors().length));await wait(750);assert.equal(errors().length,0);
+   const edits=await v.commands.executeCommand('vscode.executeFormatDocumentProvider',uri,{tabSize:4,insertSpaces:true});
+   log('format edits '+(edits?.length||0));
+   assert(await doc.save());await wait(600);
+   const formatted=doc.getText().includes('P7 = 0x02;');
+   log('format on save '+formatted);
+   assert(formatted&&edits.length&&quick&&compiler&&reg&&fn&&local&&auto);
+   assert.equal(errors().length,0);
+   log('PASS');
+ }catch(e){log(e.stack);throw e;}
+};

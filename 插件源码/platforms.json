@@ -1,0 +1,20 @@
+{
+  "stc": {
+    "extension": "lidranger.stc-assistant",
+    "label": "STC助手",
+    "manifest": "stc.json",
+    "tools": []
+  },
+  "stm": {
+    "extension": "lidranger.stm-assistant",
+    "label": "STM助手",
+    "manifest": "mcu.json",
+    "tools": [
+      "gcc",
+      "cmake",
+      "ninja",
+      "firmware",
+      "openocd"
+    ]
+  }
+}

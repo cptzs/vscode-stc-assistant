@@ -71,6 +71,10 @@ const tabs=Array.from(one.matchAll(/<button data-tab="(\w+)"([^>]*)>/g));
 assert.deepEqual(tabs.map(m=>m[1]),['delay','gpio','timer','adc','pwm','uart','spi']);
 assert.deepEqual(tabs.filter(m=>m[2].includes('aria-pressed="true"')).map(m=>m[1]),['delay']);
 assert(one.includes('Content-Security-Policy'));assert(!/innerHTML|eval\(/.test(one));assert.notEqual(one,panel.html());
+new (require('node:vm').Script)(one.match(/<script nonce="[^"]+">([\s\S]*?)<\/script>/)[1]);
+assert.match(one,/id="compat" checked/);
+assert.match(one,/id="copyCompat"/);
+assert.match(one,/INTERRUPT\(n\).*兼容宏转换/);
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'stc-generator-'));
 fs.writeFileSync(path.join(dir,'stc.json'),JSON.stringify({target:f}));
 fs.writeFileSync(path.join(dir,'stc.download.json'),JSON.stringify({target:f,method:'uart',ircHz:12000000}));
@@ -85,16 +89,23 @@ fs.writeFileSync(path.join(dir,'stc.download.json'),JSON.stringify({target:f,met
    const input={...sample,format,file};
    await listener({action:'copy',epoch:messages.filter(m=>m.type==='project').at(-1).epoch,input,part:'code',text:'fake'});
    const code=copies.at(-1);assert.equal(code,g.generate(input).code);
+   if(file==='c')assert.match(code,/^void Timer0_Isr\(void\) INTERRUPT\(1\)$/m);
    if(format==='snippet')assert.doesNotMatch(code,/#include|main\s*\(/);
    if(format==='module')assert(file==='h'?code.startsWith('#ifndef STC_TIMER0_H'):code.includes('#include "timer0.h"'));
    if(format==='example')assert.match(code,/void main\(void\)/);
  }
  assert.equal(copies.length,6);
- for(const input of [{target:'invalid'},{...sample,format:'invalid'},{...sample,format:'module',file:'../x'}]){
+ for(const input of [{target:'invalid'},{...sample,format:'invalid'},{...sample,format:'module',file:'../x'},{...sample,compat:1}]){
    await listener({action:'copy',epoch:messages.filter(m=>m.type==='project').at(-1).epoch,part:'code',input});assert.equal(copies.length,6);
  }
+ const copyHeader={action:'copy',epoch:messages.filter(m=>m.type==='project').at(-1).epoch,part:'compat',input:sample,text:'fake'};
+ await listener({...copyHeader,input:{...sample,compat:false}});assert.equal(copies.length,6);
+ await listener(copyHeader);assert.equal(copies.length,7);assert.equal(copies.at(-1),require('../stc-compat').header);
+ assert.match(copies.at(-1),/^#define INTERRUPT\(vector\)[ \t]+interrupt vector$/m);
+ assert.deepEqual(fs.readdirSync(dir).sort(),['stc.download.json','stc.json']);
  mock.workspace.isTrusted=false;
- await listener({action:'copy',epoch:messages.filter(m=>m.type==='project').at(-1).epoch,part:'code',input:sample});assert.equal(copies.length,6);
+ await listener(copyHeader);assert.equal(copies.length,7);
+ await listener({action:'copy',epoch:messages.filter(m=>m.type==='project').at(-1).epoch,part:'code',input:sample});assert.equal(copies.length,7);
  assert.equal((await host.context()).hz,0);
  console.log('PASS model masks, clock calculations, vector handling, nested delays, code preview and clipboard guard.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

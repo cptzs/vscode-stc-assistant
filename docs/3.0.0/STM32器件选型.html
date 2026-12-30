@@ -1,0 +1,128 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline'">
+<title>STM32 选型与工程检查</title>
+<style>
+:root{color-scheme:dark;--page:#17191d;--card:#202328;--edge:#393e46;--fg:#eef1f5;--sub:#aab4c1;--blue:#86c5ff;--green:#80d4b7;--gold:#e7bf81}
+*{box-sizing:border-box}body{margin:auto;max-width:1100px;padding:24px 22px;background:var(--page);color:var(--fg);font:14px/1.6 "Segoe UI","Microsoft YaHei",sans-serif}
+header,nav,.line,.filters{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header,.line{justify-content:space-between}h1,h2,p{margin:4px 0}h1{font-size:24px}h2{font-size:17px}p,small,label{color:var(--sub)}small{font-size:12px}
+button,input,select{font:inherit;border:1px solid var(--edge);border-radius:5px;background:#2b3037;color:inherit;padding:6px 11px}
+button,select{cursor:pointer}button:hover,button:focus-visible,input:focus,select:focus{border-color:var(--blue);outline:none}
+.filters{margin:18px 0 10px}input{min-width:165px;flex:1;min-height:40px}nav{gap:6px;margin-bottom:16px}nav button{padding:2px 10px;font-size:13px;background:transparent;color:var(--blue)}
+#err{color:var(--gold);margin-bottom:10px}
+main{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px}
+article,aside{border:1px solid var(--edge);border-radius:8px;min-width:0;background:var(--card);padding:16px}
+.scroll{overflow:auto;max-height:415px;margin-top:10px}table{width:100%;white-space:nowrap;text-align:left;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{padding:8px 7px;border-bottom:1px solid var(--edge)}th{color:var(--sub);background:var(--card);position:sticky;top:0;font-weight:400;font-size:13px}td:last-child,th:last-child{text-align:right}td button{font-family:Consolas,monospace;border:0;background:none;padding:0;color:var(--fg)}tr:hover{background:#2b3037}tr[data-on=true]{background:#244665}tr[data-on=true] button{color:#acdfff}tbody tr{cursor:pointer}button:focus-visible{outline:1px solid var(--blue)}
+#part{color:var(--blue);font:600 19px/1.5 Consolas,monospace}#facts{margin-top:8px}#facts div{display:flex;justify-content:space-between;border-bottom:1px solid var(--edge);gap:12px;padding:7px 0}#facts span{color:var(--sub);flex-shrink:0}b{font-weight:500;text-align:right;overflow-wrap:anywhere}#level{color:var(--green)}#detail,#note{margin-top:12px;font-size:13px}#note{border-left:2px solid var(--gold);padding-left:10px;color:var(--gold)}footer{padding-top:14px;color:var(--sub);font-size:13px}code{color:var(--blue);overflow-wrap:anywhere}
+@media(max-width:820px){main{grid-template-columns:1fr}.scroll{max-height:290px}body{padding:12px}.filters input{flex-basis:100%}article,aside{padding:12px}td,th{padding:6px 4px}}
+</style>
+<header><div><small>单片机开发助手　/　STM32　/　新建或切换目标</small><h1>选择器件</h1><p id="source"></p></div><div><button id="read">读取 CubeMX 目录…</button> <button id="reset">恢复示例</button></div></header>
+<input type="file" id="file" hidden accept=".xml">
+<div class="filters"><input type="search" placeholder="输入型号、系列或后缀，例如 C8T6" aria-label="搜索型号" id="query"><select id="family" aria-label="系列"><option value="">全部系列</option><option>F103</option><option>F4</option><option>H7</option></select><select id="pkg" aria-label="封装"></select><select id="size" aria-label="Flash 容量"></select></div>
+<nav id="cases"><small>试一试</small></nav>
+<div id="err" role="status"></div>
+<main><article><div class="line"><h2>候选器件</h2><small id="count"></small></div>
+<div class="scroll"><table><thead><tr><th>CubeMX RefName</th><th>封装</th><th>Flash · KiB</th></tr></thead><tbody id="rows"></tbody></table></div></article>
+<aside><div id="part"></div><span id="level"></span><div id="facts"></div><p id="detail"></p><p id="note"></p></aside></main>
+<footer>选型原型 · 不安装、不写工程、不连接硬件。型号末尾 x 为通配符，不验证温度等级或完整订货号。点击「读取 CubeMX 目录」选择本机 <code>STM32CubeMX\db\mcu\families.xml</code>，仅在当前页面解析，刷新即清除。</footer>
+<script>
+'use strict'
+const $=id=>document.getElementById(id)
+const examples=[
+['F103C6',48,32,10],['F103C8',48,64,20],['F103CB',48,128,20],['F103R8',64,64,20],['F103RB',64,128,20],['F103RC',64,256,48],['F103RD',64,384,64],['F103RE',64,512,64],['F103VE',100,512,64],['F103ZE',144,512,64],
+['F407VE',100,512,192],['F407VG',100,1024,192],['H743VG',100,1024,1024],['H743VI',100,2048,1024],['H750VB',100,128,1024]
+].map(([id,p,f,r])=>({ref:'STM32'+id+'Tx',pkg:'LQFP'+p,flash:f,ram:r}))
+let list=[],active=''
+function show(entry){
+ const {ref,pkg,flash,ram}=entry
+ const f1=/^STM32F103/.test(ref),f4=/^STM32F407/.test(ref),h7=/^STM32H743/.test(ref)
+ const group=f1?({16:'6',32:'6',64:'B',128:'B',256:'E',384:'E',512:'E',768:'G',1024:'G'})[flash]:null
+ const macro=group?'STM32F103x'+group:f4?'STM32F407xx':h7?'STM32H743xx':ref.startsWith('STM32H750')?'STM32H750xx':''
+ const unit=group&&['6','B','E'].includes(group)?(group==='E'?2:1):0
+ const pages=unit?flash/unit+' × '+unit+' KiB':f4&&[512,1024].includes(flash)?'4 × 16 + 1 × 64 + '+((flash-128)/128)+' × 128 KiB':h7&&flash===2048?'2 Bank × 8 × 128 KiB':'需核对具体布局'
+ const prior=['STM32F103C6Tx','STM32F103C8Tx','STM32F103CBTx','STM32F103RETx','STM32F407VGTx','STM32H743VITx']
+ $('part').textContent=ref
+ $('level').textContent=ref==='STM32F103RCTx'?'RCT6 已实板验证':prior.includes(ref)?'最小工程已试编 · 待实板验证':'可检索 · 待适配'
+ const pairs=[['封装',pkg],['标称 Flash',flash+' KiB'],[f1?'SRAM':'RAM 目录摘要',ram+' KiB'],['擦除布局',pages],['CMSIS 宏',macro||'待匹配'],['启动文件',macro?'startup_'+macro.toLowerCase()+'.s':'待匹配']]
+ if(unit)pairs.push(['Flash 末地址','0x'+(0x8000000+flash*1024-1).toString(16).padStart(8,'0').toUpperCase()])
+ $('facts').replaceChildren()
+ for(const [key,val] of pairs){const d=document.createElement('div');for(const [tag,str] of [['span',key],['b',val]]){const node=document.createElement(tag);node.textContent=str;d.append(node)}$('facts').append(d)}
+ $('detail').textContent=entry.group?'CubeMX 分组　'+entry.group:'示例参数来自本机 CubeMX 和 CMSIS。'
+ $('note').textContent=f1?'同一设备宏可能覆盖多种容量。按准确型号生成链接脚本，SWD 核对芯片分组和容量。':'RAM 目录摘要不用于链接。需核对每个内存区、Flash Bank 及映射。'
+}
+function draw(){
+ const q=$('query').value.trim().toUpperCase().replace(/^STM32/,'')
+ const matches=list.filter(e=>{
+ const key=e.ref.slice(5).toUpperCase()
+ const hit=key.includes(q)||(key.endsWith('X')&&/[0-9]$/.test(q)&&key.endsWith(q.slice(0,-1)+'X'))
+ return hit&&key.startsWith($('family').value)&&(!$('pkg').value||$('pkg').value===e.pkg)&&(!$('size').value||Number($('size').value)===e.flash)
+ })
+ const current=matches.find(x=>x.ref===active)||matches[0]
+ active=current?.ref||''
+ $('count').textContent=matches.length+' 个条目'
+ $('rows').replaceChildren()
+ $('err').textContent=''
+ if(!current){
+ $('part').textContent='没有匹配的器件'
+ $('level').textContent='请核对芯片丝印和筛选条件'
+ $('facts').replaceChildren();$('note').textContent='不会自动替换为相近料号。'
+ $('detail').textContent=q==='F103CET6'||q==='CET6'?'F103 官方高密度列表中没有 C 封装代号。48 脚可核对 CBT6（128 KiB），512 KiB 可核对 RET6、VET6 或 ZET6。':'可加载本机 CubeMX 目录以扩大检索范围。'
+ return
+ }
+ if(matches.length>1)$('err').textContent='正在预览高亮项。请按丝印核对具体器件，存在多个候选时不自动确定工程目标。'
+ for(const e of matches){
+ const row=$('rows').insertRow();row.dataset.on=String(e.ref===active)
+ const btn=document.createElement('button');btn.textContent=e.ref;row.insertCell().append(btn)
+ for(const value of [e.pkg,e.flash])row.insertCell().textContent=value
+ row.onclick=()=>{for(const tr of $('rows').rows)tr.dataset.on=String(tr===row);active=e.ref;show(e)}
+ }
+ show(current)
+}
+function search(q){
+ for(const id of ['family','pkg','size'])$(id).value=''
+ $('query').value=q;active='';draw();$('rows').closest('.scroll').scrollTop=0
+}
+function init(arr,source){
+ list=arr;$('source').textContent=source+' · '+arr.length+' 个器件条目'
+ const packages=[...new Set(list.map(e=>e.pkg))].sort()
+ const sizes=[...new Set(list.map(e=>e.flash))].sort((a,b)=>a-b)
+ $('pkg').replaceChildren(new Option('全部封装',''),...packages.map(x=>new Option(x,x)))
+ $('size').replaceChildren(new Option('全部容量',''),...sizes.map(x=>new Option(x+' KiB',x)))
+ search('F103C')
+ const c8=Array.from($('rows').rows).find(row=>row.cells[0].textContent==='STM32F103C8Tx')
+ c8?.click()
+}
+for(const q of ['F103C','C8T6','CBT6','CET6','RCT6','F407V','H743V','H750VB']){
+ const button=document.createElement('button');button.textContent=q;button.onclick=()=>search(q);$('cases').append(button)
+}
+$('query').oninput=draw
+$('family').onchange=()=>{
+ const family=$('family').value
+ const q=$('query').value.trim().toUpperCase().replace(/^STM32/,'')
+ if(family&&/^(F103|F4|H7)/.test(q)&&!q.startsWith(family))$('query').value=''
+ $('pkg').value='';$('size').value='';draw()
+}
+for(const id of ['pkg','size'])$(id).onchange=draw
+$('reset').onclick=()=>init(examples,'内置示例')
+$('read').onclick=()=>$('file').click()
+$('file').onchange=async e=>{
+ const file=e.target.files[0];if(!file)return
+ e.target.value=''
+ try{
+ if(file.size>32*1024*1024)throw Error()
+ const text=await file.text()
+ if(/<!DOCTYPE|<!ENTITY/i.test(text))throw Error()
+ const xml=new DOMParser().parseFromString(text,'application/xml')
+ if(xml.querySelector('parsererror'))throw Error()
+ const arr=[]
+ for(const el of xml.querySelectorAll('Mcu')){
+ const ref=el.getAttribute('RefName')||'',pkg=el.getAttribute('PackageName'),group=el.getAttribute('Name')
+ if(!/^STM32(F103|F4|H7)/.test(ref))continue
+ const flash=Number(el.querySelector('Flash')?.textContent),ram=Number(el.querySelector('Ram')?.textContent)
+ if(pkg&&Number.isFinite(flash)&&Number.isFinite(ram))arr.push({ref,pkg,group,flash,ram})
+ }
+ if(!arr.length)throw Error()
+ init(arr,'本机 CubeMX · F103、F4、H7')
+ }catch{$('err').textContent='读取失败，请选择 CubeMX 的 families.xml，已保留当前目录。'}
+}
+$('reset').click()
+</script></html>

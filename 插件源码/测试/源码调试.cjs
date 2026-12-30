@@ -15,8 +15,15 @@ const has=(dir,n)=>fs.existsSync(path.join(dir,n));
 const main="#include <stdint.h>\n#include \"STC32G.H\"\nsbit LED = P1^0;\nbit running;\nvolatile uint8_t count;\nvolatile uint16_t tick;\nvolatile int16_t diff;\nvolatile uint32_t total;\nuint8_t xdata arr[16];\nvolatile uint16_t samples[4];\nconst uint8_t table[3] = {1,2,3};\nstatic volatile uint8_t independent;\nvoid inc(void);\nvoid main(void)\n{\n    count = 0;\n    running=1;\n    LED=0;\n    tick = 0x1234;\n    for (;;)\n    {\n        ++count;\n        independent=count;\n        inc();\n        arr[3]=count;\n        samples[2] = tick;\n        diff=-12;\n        total=0x33445566UL;\n        LED=running;\n        count=table[1];\n    }\n}";
 const helper="#include <stdint.h>\nextern volatile uint8_t count;\nstatic volatile uint8_t independent;\nvoid inc(void)\n{\n    uint8_t j=count+1;\n    static uint8_t last;\n    count=j+2;\n    last=count;\n    independent=last;\n}";
 (async()=>{
- const zip=fs.readFileSync(path.join(root,'offline',d.nameFor(d.pinned.version)));
- const entry=await d.deploy(lab,d.readArchive(zip,d.pinned.version));
+ let entry;
+ if(process.argv.includes('--installed')){
+   const home=path.join(process.env.APPDATA,'Code','User','globalStorage','lidranger.stc-assistant');
+   entry={...d.pinned,dir:d.location(home,d.pinned)};
+   assert(await d.verified(entry,true),'installed STC compiler must match pinned version');
+ }else{
+   const zip=fs.readFileSync(path.join(root,'offline',d.nameFor(d.pinned.version)));
+   entry=await d.deploy(lab,d.readArchive(zip,d.pinned.version));
+ }
  const build=async dir=>{
    const snap=await p.snapshot(dir),res=await c.build(snap,lab,entry,()=>{},true);
    assert.ok(res.debugFile,res.mapError);
@@ -56,13 +63,21 @@ const helper="#include <stdint.h>\nextern volatile uint8_t count;\nstatic volati
    swd.program=async(c,hex,_step,_log,n,expected)=>{assert.equal(expected.uid,uid);assert.equal(hex,res.firmware);attempt++;matches=true;};
    vs.window.showWarningMessage=async()=>choice;
    const launch=()=>connect(dir,cfg,originalConfig,res,im,map,0,out,step);
-   assert.equal(await launch(),undefined);assert.equal(attempt,0);
-   choice='下载并开始调试';
-   assert.equal(await launch(),fake);assert.equal(attempt,1);
-   assert.equal(await launch(),fake);assert.equal(attempt,1);
-   vs.workspace.textDocuments=[{fileName:path.join(dir,file),isDirty:true}];
-   await assert.rejects(launch(),/未保存/);vs.workspace.textDocuments=[];
-   console.log('PASS confirm, cancel, skip and unsaved guard',target);
+   if(target==='STC32G12K128'){
+     swd.open=async()=>assert.fail('G12 should not open a probe');
+     await assert.rejects(launch(),/暂停/);
+     choice='下载并开始调试';
+     await assert.rejects(launch(),/暂停/);assert.equal(attempt,0);
+     console.log('PASS G12 map available offline, launch blocked before probe');
+   }else{
+     assert.equal(await launch(),undefined);assert.equal(attempt,0);
+     choice='下载并开始调试';
+     assert.equal(await launch(),fake);assert.equal(attempt,1);
+     assert.equal(await launch(),fake);assert.equal(attempt,1);
+     vs.workspace.textDocuments=[{fileName:path.join(dir,file),isDirty:true}];
+     await assert.rejects(launch(),/未保存/);vs.workspace.textDocuments=[];
+     console.log('PASS confirm, cancel, skip and unsaved guard',target);
+   }
    write(dir,file,text+'\n bad words @\n');
    await assert.rejects(build(dir));assert.ok(!has(dir,loc));
    console.log('PASS failed compilation retires map',target);

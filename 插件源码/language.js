@@ -18,78 +18,18 @@ function snapshot(dir) {
   });
 }
 
-function collect(dir, snap, raw, error, memory, notices=[]) {
-  const entries = new Map();
-  const files = new Map(snap.files.map(f=>[keyOf(f.path),f]));
-  const first = snap.files[0];
-  function push(file,line,column,msg,level) {
-    const lines = file.content.split(/\r?\n/);
-    let at = Math.min(Math.max(0,line-1),lines.length-1);
-    // The compiler sometimes counts preprocessed lines. Use its original
-    // source snippet only when it identifies one unambiguous source line.
-    const hint=/这一行[：:]\s*([^\r\n]*?)(?:）|$)/.exec(msg)?.[1]?.trim();
-    if(hint&&lines[at].trim()!==hint){
-      const candidates=lines.flatMap((row,i)=>row.trim()===hint?[i]:[]);
-      if(candidates.length===1)at=candidates[0];
-    }
-    if(/缺少\s*['"]?;/.test(msg)&&hint&&lines[at].trim()===hint){
-      const brace=lines[at].lastIndexOf('}');
-      if(brace>0&&/[^;{}\s]\s*$/.test(lines[at].slice(0,brace)))column=brace+1;
-      else if(at>0&&/[^;{}\s]\s*$/.test(lines[at-1])){at--;column=lines[at].trimEnd().length;}
-    }
-    const row = lines[at];
-    let start = column ? Math.max(0,column-1) : Math.max(0,row.search(/\S/));
-    const symbol = /(?:标识符|未定义的变量或寄存器)[:：]\s*(\w+)/.exec(msg)?.[1];
-    if (symbol && row.includes(symbol)) start = row.indexOf(symbol);
-    if (/位号/.test(msg) && /\^\s*\d+/.test(row)) start = row.indexOf('^')+1;
-    start = Math.min(start,Math.max(0,row.length-1));
-    const word = row.slice(start).match(/^\s*\w+/)?.[0];
-    const end = column || symbol || /位号/.test(msg) ? start+(word?.length || 1) : Math.max(start+1,row.length);
-    const severity = level ?? v.DiagnosticSeverity.Error;
-    const list = entries.get(file.path) || [];
-    if (list.some(d=>d.range.start.line===at && d.severity===severity && (severity===v.DiagnosticSeverity.Error || d.message===msg))) return;
-    const d = new v.Diagnostic(new v.Range(at,start,at,end),msg,severity);
+function collect(dir,snap,raw,error,memory,notices=[]){
+  const configText=docOf(path.join(dir,'stc.json'))?.getText();
+  const rows=require('./stc-diagnostics').collect(snap,raw,error,memory,notices,configText);
+  const entries=new Map();
+  for(const {file,line,column,endColumn,message,severity} of rows){
+    const level=severity==='warning'?v.DiagnosticSeverity.Warning:v.DiagnosticSeverity.Error;
+    const d=new v.Diagnostic(new v.Range(line-1,column-1,line-1,endColumn-1),message,level);
     d.source='STC助手';
-    list.push(d);
-    entries.set(file.path,list);
+    if(!entries.has(file))entries.set(file,[]);
+    entries.get(file).push(d);
   }
-  const cfg = {path:'stc.json',content:docOf(path.join(dir,'stc.json'))?.getText() || ''};
-  if (error) {
-    const body = raw.split(/编译失败[:：]\s*/).at(-1).trim();
-    for (const line of body.split(/\r?\n/)) {
-      const m = /^(?:(.+?\.[ch])\s*)?第\s*(\d+)\s*行(?:第\s*(\d+)\s*列)?\s*[:：]\s*(.+)$/i.exec(line.trim());
-      if (!m) continue;
-      const header=/找不到头文件\s*[<"]([^>"]+)/.exec(m[4])?.[1];
-      const culprit=header&&snap.files.find(f=>f.dependencies?.some(d=>d.line===Number(m[2])&&project.key(d.name)===project.key(header)));
-      const file = m[1] ? files.get(project.key(m[1])) : culprit||first;
-      if (file) push(file, +m[2], Number(m[3]), m[4].split(' ｜ ')[0]);
-    }
-    if (!entries.size) {
-      const msg = (body || error.message).split(/\r?\n/)[0].slice(0,540);
-      push(/内存|超限|容量|溢出|stc\.json|warnAtBytes|不支持的 STC/.test(msg) ? cfg : first,1,0,msg);
-    }
-  } else {
-    const warn = raw.split(/^告警 \d+ 条[:：]\s*$/m)[1]?.split(/^提示 \d+ 条/m)[0] || '';
-    for (const w of warn.split(/\r?\n/).filter(s=>s.includes('⚠'))) {
-      const msg = w.replace(/^[\s⚠️]+/u,'').trim();
-      // CLI 0.93 also reports whole-program warnings, even for guarded divisions.
-      // Keep them in the build card without inventing a source location.
-      const loc = /^(?:(.+?\.[ch])\s+)?第\s*(\d+)\s*行/i.exec(msg);
-      const file = loc?.[1] ? files.get(project.key(loc[1])) : snap.config.sources.length===1 && first;
-      const line = Number(loc?.[2]);
-      if (file && line>0 && line<=file.content.split(/\r?\n/).length) {
-        push(file,line,0,msg,v.DiagnosticSeverity.Warning);
-      } else {
-        const summary=/^运行期除法\/取模（(\d+)\s*处）的除数可能为 0/.exec(msg);
-        notices.push(summary?'有 '+summary[1]+' 处运行时除法或取余。请确认除数非零，已判零的代码也可能收到此提醒。':msg);
-      }
-    }
-    for (const msg of memory.warnings) {
-      const line = cfg.content.split(/\r?\n/).findIndex(s=>s.includes('"'+msg.split(' ')[0].toLowerCase()+'"')) + 1;
-      push(cfg,line||1,0,msg,v.DiagnosticSeverity.Warning);
-    }
-  }
-  return Array.from(entries, ([file,items])=>[uriOf(dir,file),items]);
+  return Array.from(entries,([file,items])=>[uriOf(dir,file),items]);
 }
 
 const tips = {
@@ -104,6 +44,7 @@ const tips = {
 function attach(context, tools, output, locate) {
   const roots=new Map(),previous=new Map(),switching=new Set();
   const cpp=require('./cpp').create(context,locate);
+  require('./stc-format-editor').attach(context,locate,output);
   let cppWarning=false;
   function backend(){
     void cpp.start().catch(err=>{
@@ -112,7 +53,7 @@ function attach(context, tools, output, locate) {
     });
   }
   function label(dir,kind,text,detail){
-    const mode=require('./upgrade').options(workspace,v.Uri.file(dir)).get('check','typing');
+    const mode=workspace.getConfiguration('stcAssistant',v.Uri.file(dir)).get('check','typing');
     const title=mode==='typing'?'实时诊断':mode==='save'?'保存时诊断':'手动诊断';
     output.diagnosis?.(dir,{kind,text,detail,title});
   }
@@ -137,7 +78,7 @@ function attach(context, tools, output, locate) {
   const diagnostics = languages.createDiagnosticCollection('stc-assistant');
   const sessions = new Map();
   const mem = window.createStatusBarItem(v.StatusBarAlignment.Left,64);
-  mem.command = 'stcAssistant.check';
+  mem.command = 'mcuAssistant.check';
   const cache = path.join((context.storageUri || context.globalStorageUri).fsPath,'syntax');
   let disposed = false;
   const current = () => window.activeTextEditor?.document;
@@ -223,7 +164,7 @@ function attach(context, tools, output, locate) {
         if(publish||live())output.usage(dir,result,publish);
         if (live()) {
           const notices=[];
-          const entries=collect(dir,snap,raw,null,m,notices);
+          const entries=collect(dir,snap,result.transcript||raw,null,m,notices);
           replace(s,entries);verdict(dir,entries);
           if(manual)output.problems(entries,notices);
           s.status=(m.warnings.length?'$(warning) ':'$(check) ')+'ROM '+m.usage.rom+' B   '+(snap.config.chip.edata?'EDATA '+m.usage.edata+' B   ':'')+'XDATA '+m.usage.xdata+' B';
@@ -241,7 +182,7 @@ function attach(context, tools, output, locate) {
         return result;
       } catch(e) {
         if(controller?.signal.aborted||!manual&&!live())return;
-        if(e.code==='STC_STOP'){if(live())label(dir,'off','已停止');throw e;}
+        if(e.code==='MCU_STOP'){if(live())label(dir,'off','已停止');throw e;}
         const entries=collect(dir,snap,e.transcript||raw,e,null);
         if(manual)output.problems(entries);
         if (live()) {
@@ -259,7 +200,7 @@ function attach(context, tools, output, locate) {
   }
   function schedule(dir,event,doc) {
     const s=state(dir);s.verdict=null;
-    const mode=require('./upgrade').options(workspace,doc.uri).get('check','typing');
+    const mode=workspace.getConfiguration('stcAssistant',doc.uri).get('check','typing');
     clearTimeout(s.timer);clearTimeout(s.preview);
     ++s.generation;
     s.background?.abort();s.background=undefined;
@@ -294,7 +235,7 @@ function attach(context, tools, output, locate) {
     roots.set(key,dir);
     if(name==='stc.json'&&event==='typing')return;
     if(name!=='stc.json'){
-      const mode=require('./upgrade').options(workspace,doc.uri).get('editorMode','auto');
+      const mode=workspace.getConfiguration('stcAssistant',doc.uri).get('editorMode','auto');
       const native=doc.languageId==='c'||doc.languageId==='cpp';
       const text=mode==='auto'?doc.getText():'';
       const masked=intel.clean(text);
@@ -342,7 +283,7 @@ function attach(context, tools, output, locate) {
     }),
     workspace.onDidSaveTextDocument(doc=>track(doc,'save')),
     workspace.onDidChangeConfiguration(e=>{
-      if(e.affectsConfiguration('stcClass')||e.affectsConfiguration('stcAssistant.check')||e.affectsConfiguration('stcAssistant.editorMode')||
+      if(e.affectsConfiguration('stcAssistant.check')||e.affectsConfiguration('stcAssistant.editorMode')||
          e.affectsConfiguration('stcAssistant.autoConfigureCpp')||e.affectsConfiguration('C_Cpp.default')||
          e.affectsConfiguration('C_Cpp.intelliSenseEngine'))recheck();
     }),

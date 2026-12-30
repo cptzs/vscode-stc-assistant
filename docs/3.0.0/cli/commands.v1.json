@@ -1,0 +1,213 @@
+{
+  "protocol": "mcu/1",
+  "status": "proposal",
+  "global": {
+    "project": "text",
+    "format": "format",
+    "timeout-ms": "uint",
+    "request-id": "text",
+    "profile-id": "text"
+  },
+  "enums": {
+    "format": [
+      "text",
+      "json",
+      "jsonl"
+    ],
+    "goal": [
+      "edit",
+      "build",
+      "flash",
+      "debug",
+      "trace",
+      "serial"
+    ],
+    "style": [
+      "snippet",
+      "module"
+    ],
+    "scope": [
+      "file",
+      "project"
+    ],
+    "transport": [
+      "uart",
+      "usb",
+      "swd"
+    ],
+    "impact": [
+      "read-only",
+      "halt",
+      "reset-halt",
+      "cold-start",
+      "read-side-effect"
+    ],
+    "after": [
+      "halt",
+      "run",
+      "power-cycle"
+    ],
+    "exportType": [
+      "hex",
+      "bin"
+    ],
+    "attach": [
+      "halt",
+      "reset-halt"
+    ],
+    "step": [
+      "into",
+      "over",
+      "out",
+      "instruction"
+    ],
+    "leave": [
+      "halt",
+      "run",
+      "unchanged"
+    ],
+    "action": [
+      "stop",
+      "log",
+      "count"
+    ],
+    "access": [
+      "read",
+      "write",
+      "access",
+      "change"
+    ],
+    "edge": [
+      "entry",
+      "return",
+      "both"
+    ],
+    "trace": [
+      "events",
+      "swo",
+      "calls",
+      "irq"
+    ],
+    "encoding": [
+      "gbk",
+      "utf8",
+      "hex"
+    ],
+    "baud": [
+      4800,
+      9600,
+      19200,
+      38400,
+      57600,
+      115200,
+      230400,
+      460800,
+      921600
+    ],
+    "peripheral": [
+      "delay",
+      "gpio",
+      "timer",
+      "adc",
+      "pwm",
+      "uart",
+      "spi"
+    ]
+  },
+  "types": {
+    "text": "nonempty string",
+    "uint": "positive safe integer",
+    "bool": "boolean"
+  },
+  "commands": {
+    "version": {"effects":["local"],"required":{},"optional":{},"refs":["coreVersion"]},
+    "help": {"effects":["local"],"required":{},"optional":{"command":"text"},"refs":[]},
+    "schema": {"effects":["local"],"required":{},"optional":{"command":"text"},"refs":[]},
+    "agent guide": {"effects":["local"],"required":{},"optional":{"goal":"goal","part":"text"},"refs":[]},
+    "capabilities": {"effects":["local"],"required":{},"optional":{"target":"text","session":"session"},"refs":["features"]},
+    "doctor": {"effects":["local"],"required":{},"optional":{"goal":"goal"},"refs":[]},
+    "env list": {"effects":["local"],"required":{},"optional":{},"refs":[]},
+    "env plan": {"effects":["local"],"required":{"components":"text"},"optional":{"source":"text"},"refs":["planId"]},
+    "env apply": {"effects":["install"],"required":{"plan":"planId"},"optional":{"approval":"text","consent":"text"},"refs":[]},
+    "env export": {"effects":["file"],"required":{"components":"text","out":"text"},"optional":{},"refs":[]},
+    "env import": {"effects":["local"],"required":{"file":"text"},"optional":{"components":"text"},"refs":["planId"]},
+    "project init": {"effects":["file"],"required":{"part":"text","template":"text"},"optional":{"name":"text"},"refs":[]},
+    "project import": {"effects":["file"],"required":{"file":"text"},"optional":{"part":"text"},"refs":[]},
+    "project info": {"effects":["local"],"required":{},"optional":{},"refs":["part"]},
+    "project files": {"effects":["local"],"required":{},"optional":{"group":"text"},"refs":[]},
+    "project rescan": {"effects":["file"],"required":{},"optional":{"preview":"bool"},"refs":[]},
+    "project config": {"effects":["local"],"required":{},"optional":{"key":"text"},"refs":["hash"]},
+    "project set": {"effects":["file"],"required":{"key":"text","value":"text","base":"hash"},"optional":{"preview":"bool"},"refs":[]},
+    "source read": {"effects":["local"],"required":{"file":"text"},"optional":{"line":"uint","count":"uint"},"refs":["hash"]},
+    "source edit": {"effects":["file"],"required":{"file":"text","base":"hash","input":"text"},"optional":{"preview":"bool"},"refs":[]},
+    "source module": {"effects":["file"],"required":{"name":"text"},"optional":{"group":"text","dir":"text"},"refs":[]},
+    "source generate": {"effects":["local"],"required":{"peripheral":"peripheral","input":"text"},"optional":{"style":"style"},"refs":[]},
+    "source symbols": {"effects":["local"],"required":{},"optional":{"query":"text","artifact":"artifactId"},"refs":[]},
+    "source references": {"effects":["local"],"required":{"symbol":"text"},"optional":{"artifact":"artifactId"},"refs":[]},
+    "source diff": {"effects":["local"],"required":{"file":"text","base":"hash","input":"text"},"optional":{},"refs":[]},
+    "configure": {"effects":["build"],"required":{},"optional":{"profile":"text"},"refs":[]},
+    "check": {"effects":["build"],"required":{},"optional":{"scope":"scope","file":"text","input":"text","profile":"text"},"refs":["diagnostics"]},
+    "build": {"effects":["build"],"required":{},"optional":{"profile":"text","clean":"bool"},"refs":["artifactId"]},
+    "artifact info": {"effects":["local"],"required":{"artifact":"artifactId"},"optional":{},"refs":[]},
+    "artifact compare": {"effects":["local"],"required":{"artifact":"artifactId","other":"artifactId"},"optional":{},"refs":[]},
+    "memory report": {"effects":["local"],"required":{"artifact":"artifactId"},"optional":{},"refs":[]},
+    "stack get": {"effects":["local"],"required":{},"optional":{},"refs":["hash"]},
+    "stack set": {"effects":["build","file"],"required":{"bytes":"uint","base":"hash"},"optional":{"preview":"bool"},"refs":["artifactId"]},
+    "probe list": {"effects":["enumerate"],"required":{},"optional":{"transport":"transport"},"refs":[]},
+    "target inspect": {"effects":["probe"],"required":{"target":"text"},"optional":{"allow":"impact","approval":"text"},"refs":["deviceId"]},
+    "params read": {"effects":["probe"],"required":{"target":"text"},"optional":{"fields":"text","allow":"impact","approval":"text"},"refs":[]},
+    "params plan": {"effects":["local"],"required":{"target":"text","input":"text"},"optional":{"artifact":"artifactId"},"refs":["planId"]},
+    "params apply": {"effects":["program"],"required":{"plan":"planId","approval":"text"},"optional":{},"refs":[]},
+    "flash plan": {"effects":["local"],"required":{"artifact":"artifactId","target":"text","after":"after"},"optional":{"protect":"text"},"refs":["planId"]},
+    "flash apply": {"effects":["program"],"required":{"plan":"planId","approval":"text"},"optional":{},"refs":["receipt"]},
+    "flash verify": {"effects":["probe"],"required":{"artifact":"artifactId","target":"text"},"optional":{"allow":"impact","approval":"text"},"refs":["receipt"]},
+    "target reset": {"effects":["control"],"required":{"target":"text","after":"after","approval":"text"},"optional":{},"refs":[]},
+    "firmware backup": {"effects":["probe","file"],"required":{"target":"text"},"optional":{"range":"text","allow":"impact","approval":"text"},"refs":["backupId"]},
+    "firmware compare": {"effects":["probe"],"required":{"target":"text","backup":"backupId"},"optional":{"allow":"impact","approval":"text"},"refs":[]},
+    "firmware export": {"effects":["file"],"required":{"backup":"backupId","out":"text","encoding":"exportType"},"optional":{},"refs":[]},
+    "firmware restore-plan": {"effects":["local"],"required":{"target":"text","backup":"backupId","after":"after"},"optional":{"protect":"text"},"refs":["planId"]},
+    "firmware restore": {"effects":["program"],"required":{"plan":"planId","approval":"text"},"optional":{},"refs":[]},
+    "debug open": {"effects":["control"],"required":{"target":"text","artifact":"artifactId","mode":"attach","approval":"text"},"optional":{"receipt":"receipt"},"refs":["session","stopId"]},
+    "debug list": {"effects":["local"],"required":{},"optional":{},"refs":[]},
+    "debug status": {"effects":["observe"],"required":{"session":"session"},"optional":{},"refs":["stopId"]},
+    "debug pause": {"effects":["control"],"required":{"session":"session"},"optional":{},"refs":["stopId"]},
+    "debug continue": {"effects":["control"],"required":{"session":"session","stop":"stopId"},"optional":{},"refs":[]},
+    "debug wait": {"effects":["observe"],"required":{"session":"session","timeout-ms":"uint"},"optional":{"point":"pointId"},"refs":["stopId"]},
+    "debug step": {"effects":["control"],"required":{"session":"session","stop":"stopId","kind":"step"},"optional":{},"refs":["stopId"]},
+    "debug close": {"effects":["control"],"required":{"session":"session","leave":"leave"},"optional":{"stop":"stopId"},"refs":[]},
+    "debug stack": {"effects":["observe"],"required":{"session":"session","stop":"stopId"},"optional":{"depth":"uint"},"refs":[]},
+    "debug locals": {"effects":["observe"],"required":{"session":"session","stop":"stopId"},"optional":{"frame":"text"},"refs":[]},
+    "debug eval": {"effects":["observe"],"required":{"session":"session","stop":"stopId","expr":"text"},"optional":{"frame":"text"},"refs":[]},
+    "debug resources": {"effects":["observe"],"required":{"session":"session"},"optional":{},"refs":[]},
+    "debug registers": {"effects":["observe"],"required":{"session":"session","stop":"stopId"},"optional":{"fields":"text"},"refs":[]},
+    "debug memory": {"effects":["observe"],"required":{"session":"session","stop":"stopId","address":"text","bytes":"uint"},"optional":{"allow":"impact","approval":"text"},"refs":[]},
+    "debug disassemble": {"effects":["observe"],"required":{"session":"session","stop":"stopId","address":"text"},"optional":{"count":"uint"},"refs":[]},
+    "debug fault": {"effects":["observe"],"required":{"session":"session","stop":"stopId"},"optional":{},"refs":[]},
+    "break add": {"effects":["control"],"required":{"session":"session","stop":"stopId","location":"text","action":"action"},"optional":{"condition":"text","hits":"uint","once":"bool"},"refs":["pointId"]},
+    "break list": {"effects":["observe"],"required":{"session":"session"},"optional":{},"refs":[]},
+    "break remove": {"effects":["control"],"required":{"session":"session","stop":"stopId","point":"pointId"},"optional":{},"refs":[]},
+    "watch stream": {"effects":["stream"],"required":{"session":"session","expr":"text","period-ms":"uint","duration-ms":"uint"},"optional":{"out":"text"},"refs":[]},
+    "watch add": {"effects":["control"],"required":{"session":"session","stop":"stopId","expr":"text","access":"access","action":"action"},"optional":{"condition":"text","hits":"uint","once":"bool"},"refs":["pointId"]},
+    "call add": {"effects":["control"],"required":{"session":"session","stop":"stopId","function":"text","edge":"edge","action":"action"},"optional":{"condition":"text","hits":"uint","once":"bool"},"refs":["pointId"]},
+    "irq list": {"effects":["observe"],"required":{"session":"session","stop":"stopId"},"optional":{},"refs":[]},
+    "irq add": {"effects":["control"],"required":{"session":"session","stop":"stopId","handler":"text","action":"action"},"optional":{"condition":"text","hits":"uint","once":"bool"},"refs":["pointId"]},
+    "trace start": {"effects":["control"],"required":{"session":"session","stop":"stopId","source":"trace"},"optional":{"filter":"text","clock-hz":"uint","baud":"uint","input":"text"},"refs":["streamId"]},
+    "trace read": {"effects":["stream"],"required":{"session":"session","stream":"streamId","duration-ms":"uint"},"optional":{"out":"text"},"refs":[]},
+    "trace stop": {"effects":["control"],"required":{"session":"session","stream":"streamId"},"optional":{},"refs":[]},
+    "trace report": {"effects":["local"],"required":{"file":"text"},"optional":{"filter":"text"},"refs":[]},
+    "serial list": {"effects":["enumerate"],"required":{},"optional":{},"refs":[]},
+    "serial open": {"effects":["serial"],"required":{"port":"text","baud":"baud","approval":"text"},"optional":{"framing":"text"},"refs":["session"]},
+    "serial status": {"effects":["local"],"required":{"session":"session"},"optional":{},"refs":[]},
+    "serial send": {"effects":["serial"],"required":{"session":"session","input":"text","encoding":"encoding"},"optional":{"eol":"text","count":"uint","interval-ms":"uint"},"refs":[]},
+    "serial read": {"effects":["stream"],"required":{"session":"session","duration-ms":"uint"},"optional":{"encoding":"encoding","out":"text","until":"text","max-bytes":"uint"},"refs":[]},
+    "serial exchange": {"effects":["serial","stream"],"required":{"session":"session","encoding":"encoding","input":"text","duration-ms":"uint"},"optional":{"eol":"text","reply-encoding":"encoding","until":"text","max-bytes":"uint","out":"text"},"refs":[]},
+    "serial clear": {"effects":["local"],"required":{"session":"session"},"optional":{},"refs":[]},
+    "serial close": {"effects":["serial"],"required":{"session":"session"},"optional":{},"refs":[]},
+    "job list": {"effects":["local"],"required":{},"optional":{},"refs":[]},
+    "job status": {"effects":["local"],"required":{"job":"text"},"optional":{"since":"uint"},"refs":[]},
+    "job cancel": {"effects":["control"],"required":{"job":"text"},"optional":{},"refs":[]},
+    "report export": {"effects":["file"],"required":{"job":"text","out":"text"},"optional":{},"refs":[]},
+    "workflow check": {"effects":["local"],"required":{"file":"text"},"optional":{},"refs":[]},
+    "workflow run": {"effects":["workflow"],"required":{"file":"text"},"optional":{"approval":"text"},"refs":[]}
+  }
+}

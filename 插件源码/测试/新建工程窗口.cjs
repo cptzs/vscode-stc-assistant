@@ -22,8 +22,12 @@ function fresh(name){const fsPath=path.join(temp,name);fs.mkdirSync(fsPath);retu
     await actions.newProject();
     assert.deepEqual(calls.splice(0),[['vscode.openFolder',dest,{forceReuseWindow:true}]]);
     const snap=await p.snapshot(dest.fsPath);
-    assert.equal(snap.config.target,target);assert.equal(snap.files.filter(f=>!f.synthetic).length,1);
-    assert.match(snap.files[0].content,/while \(1\)/);
+    assert.equal(snap.config.target,target);assert.equal(snap.files.filter(f=>!f.synthetic).length,2);
+    const main=snap.files.find(f=>path.basename(f.path)==='main.c');
+    assert.match(main.content,/while \(1\)/);
+    assert.match(main.content,/#include "stc_compat\.h"/);
+    assert.equal(main.dependencies.find(h=>h.name==='stc_compat.h')?.found,'stc_compat.h');
+    assert.equal(snap.files.find(f=>f.path==='stc_compat.h').content,require('../stc-compat').header);
   }
   await assert.rejects(actions.newProject());
   dest=undefined;await actions.newProject();

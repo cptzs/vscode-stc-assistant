@@ -1,8 +1,6 @@
 'use strict';
-const assert=require('node:assert/strict'),loader=require('node:module'),load=loader._load;
-loader._load=function(id,...args){return id==='vscode'?{}:load.call(this,id,...args);};
-const tree=require('../tree-actions');
-loader._load=load;
+const assert=require('node:assert/strict');
+const tree=require('../project-rules');
 for(const invalid of ['..','.git','con','com1.c','nul.txt','LPT9','bad.','bad ','a/b','c:\\x','build','out','a*'])assert.throws(()=>tree.leaf(invalid));
 assert.equal(tree.leaf('led','.c'),'led.c');
 assert.equal(tree.leaf('实验1','.h'),'实验1.h');

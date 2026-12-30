@@ -3,6 +3,8 @@
 | 组件 | 仓库中的形式 | 说明 |
 | --- | --- | --- |
 | VS Code 扩展、Link1D、示例、兼容头文件 | 源码 | [MIT](LICENSE)。`插件源码/offline/stdlib` 为项目的兼容声明与实现子集。 |
+| Arm CMSIS-View Event Recorder | [STM 跟踪组件](插件源码/trace) | Arm 源文件、[Apache-2.0 许可](插件源码/trace/LICENSE)和[来源说明](插件源码/trace/NOTICE.txt)随 STM 组件提供。 |
+| STM32F103 工具和开发文件 | 环境管理中心按需获取 | Arm GNU、CMake、Ninja、OpenOCD 和 STM32CubeF1 的来源与摘要见[组件目录](插件源码/stm-downloads.json)。按各上游许可使用和分发。 |
 | OLED 6×8 ASCII 字模 | [生成脚本](tools/make-font.cjs) 和输出 | 项目自绘 5×7 点阵并留出一列和一行间距，采用 MIT。 |
 | newisp-cli 1.1.2 | [独立工具源码](tools/newisp) | 基于 [Jihao2048/newisp-cli](https://github.com/Jihao2048/newisp-cli) 提交 `3f7067f440aef138f04b3aa3b11d3430c6420a59` 的修改版。保留 [GPL v3](tools/newisp/LICENSE)、[修改说明](tools/newisp/STC-ASSISTANT.md) 及上游声明。插件通过独立进程调用。 |
 | HIDAPI | newisp 的上游依赖 | 保留 [上游许可选择和声明](tools/newisp/third_party/hidapi/LICENSE.txt)。 |

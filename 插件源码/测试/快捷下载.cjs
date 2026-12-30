@@ -11,13 +11,35 @@ for(const [t,chip] of Object.entries(chips)){
     assert.throws(()=>edit('target','STC8A8K64D4'));
     assert.throws(()=>quick.changed('other',c,{token:q.token,field:'method',value:'uart'},devices));
     for(const [hz,label,off] of q.hz){
-      const ok=method==='uart'||method==='usb'&&hz!==32000000&&hz<=45158400;
+      const ok=method==='uart'||method==='usb'&&t!=='STC32G144K246'&&hz!==32000000&&hz<=45158400;
       assert.equal(off,!ok);
       if(ok)flash.validate(edit('ircHz',hz).next,t);
       else assert.throws(()=>flash.validate(edit('ircHz',hz).next,t));
       count++;
     }
     if(t.startsWith('STC8'))for(const m of ['usb','swd'])assert.throws(()=>edit('method',m));
+    if(t==='STC32G12K128'){
+      assert.deepEqual(q.methods,['uart']);
+      for(const old of ['usb','swd']){
+        const saved={...c,method:old},locked=quick.form(dir,saved,devices);
+        assert.equal(locked.accessBlock,flash.accessBlock(t,old));
+        assert.equal(locked.writeBlock,locked.accessBlock);
+        assert.throws(()=>edit('method',old),/暂停/);
+        for(const [field,value] of [['method','uart'],['ircHz',24000000],[locked.link,locked.value]]){
+          assert.throws(()=>quick.changed(dir,saved,{token:locked.token,field,value},devices),/暂停/);
+          assert.equal(saved.method,old);
+        }
+      }
+    }
+    if(t==='STC32G144K246'){
+      assert.deepEqual(q.methods,['uart','swd']);assert.match(q.usbBlock,/擦除前/);
+      assert.throws(()=>edit('method','usb'),/擦除前/);
+      if(method==='usb'){
+        assert.equal(q.writeBlock,q.usbBlock);
+        for(const [k,x] of [['resetPin','io'],['eepromKiB',2],['ircHz',24000000]])assert.throws(()=>edit(k,x),/擦除前/);
+        assert.equal(edit('method','uart').next.method,'uart');
+      }
+    }
     if(method==='swd')for(const [k,x] of [['resetPin','io'],['eepromKiB',2],['ircHz',0]])assert.throws(()=>edit(k,x));
     if(method==='uart')assert.throws(()=>edit('port','COM77'));
     assert.equal(q.step,chip.step/1024);
@@ -53,7 +75,7 @@ function error(reason){return Object.assign(Error(reason),{reason});}
   assert.equal(opened,1);assert.equal(writes,1);
   const stop=createTask(()=>{});let attempts=0;
   swd.open=async()=>{attempts++;throw error('handshake');};
-  await assert.rejects(swd.program(c,hex,stop,()=>stop.stop()),e=>e.code==='STC_STOP');
+  await assert.rejects(swd.program(c,hex,stop,()=>stop.stop()),e=>e.code==='MCU_STOP');
   assert.equal(attempts,1);
   console.log('PASS',count,'frequency choices, transport guards, bounded retries, cancelled retry, exactly one write and no repeat on write timeout');
 })().catch(e=>{console.error(e);process.exitCode=1;});

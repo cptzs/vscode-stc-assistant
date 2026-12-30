@@ -31,10 +31,9 @@ async function makeModule(dir,name,out){
   return pair;
 }
 const fs=require('node:fs/promises'),items=require('./project-items'),tree=require('./tree-actions');
-const read=dir=>p.config(dir,{allowEmpty:true,inventory:true});
+const service=require('./stc-project-service');
+const {read,guard,configFile}=service;
 const eq=(a,b)=>p.key(a)===p.key(b);
-const guard=(root,n,dir=false)=>tree.guard(root,path.join(root,n),dir);
-const configFile='stc.json';
 const fileOf=(root,x)=>v.workspace.textDocuments.find(d=>d.uri.scheme==='file'&&eq(d.uri.fsPath,path.join(root,x)));
 function ensureReady(ready){
   if(!ready())throw Error('请先结束编译、下载或调试，并确认工程仍在当前工作区。');
@@ -95,6 +94,31 @@ async function trashFile(root,m,ready,state,host=v){
   }
   return {note:'已从磁盘删除 '+file+'。请检查引用处。'};
 }
+function describe(m,{files,created,edits,rename,mkdir}){
+  const {action:a,group,name,folder}=m;
+  switch(a){
+    case 'acceleration':return {view:['acceleration'],note:'已保存硬件加速设置，下次编译生效。'};
+    case 'renameProject':return {note:'已更新工程名称，磁盘路径保持不变。'};
+    case 'newGroup':case 'renameGroup':return {view:['group',name],note:'已保存分组。'};
+    case 'dropGroup':return {view:['all'],note:'已删除分组，文件仍在工程中。'};
+    case 'sortFile':return {selected:[m.file],note:'已保存分组。'};
+    case 'sortGroup':return {note:'已保存分组。'};
+    case 'assign':return {view:group?['group',group]:['ungrouped'],selected:files,note:'已更新 '+files.length+' 个文件的分组，磁盘路径保持不变。'};
+    case 'remove':return {note:'已从工程移除 '+files.length+' 项，原文件仍在磁盘上。'};
+    case 'newFolder':return {view:['folder',mkdir],note:'已新建 '+mkdir+'。'};
+    case 'newC':case 'newH':case 'module':case 'add':case 'enroll':{
+      const view=a==='enroll'?(group?['group',group]:['all']):group?undefined:a==='add'?['all']:['folder',folder];
+      const copied=created.length&&a==='add'?'，其中复制 '+created.length+' 个':'';
+      const tip=files.some(f=>/\.lib$/i.test(f))?'请从工程移除与库重复实现的 C 源文件，保留配套头文件。':'';
+      return {view,selected:files,note:'已加入 '+files.length+' 个文件'+copied+'。'+tip};
+    }
+    case 'restore':return {note:'已恢复 '+m.files.length+' 项排除规则。'};
+    case 'forget':return {note:'已移除失效引用。'};
+    case 'renameFile':case 'renameFolder':return {...(rename.isDir?{view:['folder',rename.to]}:{selected:[rename.to]}),
+      note:'已改名为 '+rename.to+'，更新 '+edits.length+' 份文件中的引用。'};
+    default:return {note:'已更新头文件搜索目录。'};
+  }
+}
 // Re-read configuration and inventory before each action, including after the native file picker.
 async function apply(root,m,ready,pick=pickFiles){
   ensureReady(ready);
@@ -111,130 +135,21 @@ async function apply(root,m,ready,pick=pickFiles){
   const cu=uri(root,configFile),doc=await v.workspace.openTextDocument(cu);
   const before=doc.getText(),version=doc.version;
   if(doc.isDirty)throw Error('请先保存 stc.json 的修改。');
-  const raw=JSON.parse(before.replace(/^\uFEFF/,'')),cfg=await read(root),data=items.model(root,cfg);
-  if(data.stamp!==m.stamp||JSON.stringify(raw)!==JSON.stringify(cfg.raw))throw Error(items.stale);
-  if(m.action==='trashFile')return trashFile(root,m,ready,{data,doc,before,version,raw});
-  const {action:a,folder,group,name}=m;
-  const result={},edit=new v.WorkspaceEdit();
-  let created=[],rename,plan=[],mkdir;
-  const validateFolder=async f=>{items.selected([f],data.folders);await guard(root,f,true);};
-  const checkVacant=async f=>{
-    await guard(root,path.posix.dirname(f),true);
-    if(await tree.exists(path.join(root,f)))throw Error('已存在 '+f+'，不会覆盖同名文件。');
-  };
-  const clean=async f=>{
-    await guard(root,f);
-    if(fileOf(root,f)?.isDirty)throw Error('请先保存 '+f+'。');
-  };
-  const enroll=async files=>{
-    for(const f of files){
-      if(/\.lib$/i.test(f)&&!cfg.chip.edata)throw Error('STC8 请使用 .c 和 .h 源码。');
-      items.add(raw,f);
-    }
-    if(group)items.assign(raw,files,group);
-    result.selected=files;
-    result.note='已加入 '+files.length+' 个文件'+(created.length&&a==='add'?'，其中复制 '+created.length+' 个':'')+'。';
-    if(files.some(f=>/\.lib$/i.test(f)))result.note+='请从工程移除与库重复实现的 C 源文件，保留配套头文件。';
-  };
-  if(a==='acceleration'){
-    require('./acceleration').update(raw,m.key,m.enabled);
-    result.view=['acceleration'];
-    result.note='已保存硬件加速设置，下次编译生效。';
-  }else if(a==='renameProject'){
-    raw.name=p.label(name);
-    result.note='已更新工程名称，磁盘路径保持不变。';
-  }else if(['newGroup','renameGroup','dropGroup','sortGroup','sortFile'].includes(a)){
-    items.alterGroup(raw,m);
-    if(a==='newGroup'&&m.files)items.assign(raw,items.selected(m.files,data.files),name);
-    if(a==='newGroup'||a==='renameGroup')result.view=['group',name];
-    if(a==='dropGroup')result.view=['all'];
-    if(a==='sortFile')result.selected=[m.file];
-    result.note=a==='dropGroup'?'已删除分组，文件仍在工程中。':'已保存分组。';
-  }else if(a==='assign'){
-    const files=items.selected(m.files,data.files);
-    items.assign(raw,files,group);
-    result.view=group?['group',group]:['ungrouped'];result.selected=files;
-    result.note='已更新 '+files.length+' 个文件的分组，磁盘路径保持不变。';
-  }else if(a==='remove'){
-    const files=items.selected(m.files,data.files);
-    for(const f of files){await clean(f);tree.change(raw,'removeFile',f);}
-    result.note='已从工程移除 '+files.length+' 项，原文件仍在磁盘上。';
-  }else if(a==='newFolder'){
-    await validateFolder(folder);
-    mkdir=path.posix.join(folder,tree.leaf(name));
-    tree.enlisted(raw,mkdir);await checkVacant(mkdir);
-    result.view=['folder',mkdir];result.note='已新建 '+mkdir+'。';
-  }else if(a==='deleteFolder'){
-    await validateFolder(folder);
-    if(folder==='.'||cfg.missing.length)throw Error('请先修复失效引用，并选择一个空子目录。');
-    if(!m.confirmed)throw Error('请确认删除空文件夹。');
-    return {view:['all'],note:await tree.perform(root,{resourceUri:uri(root,folder)},a,ready,
-      {showWarningMessage:async()=> '删除空文件夹'})};
-  }else if(['newC','newH','module','add'].includes(a)){
-    await validateFolder(folder);
-    if(picked){
-      for(const u of picked)if(v.workspace.textDocuments.some(d=>d.isDirty&&eq(d.uri.fsPath,u.fsPath)))
-        throw Error('请先保存 '+path.basename(u.fsPath)+'。');
-      const batch=await items.imports(root,folder,picked,data);
-      created=batch.created;await enroll(batch.added);
-    }else{
-      created=items.moduleFiles(folder,name,a);
-      await enroll(created.map(x=>x.path));
-    }
-    if(!group)result.view=a==='add'?['all']:['folder',folder];
-  }else if(a==='enroll'){
-    const files=items.selected(m.files,data.inactive);
-    for(const f of files){
-      await clean(f);
-      if(/\.lib$/i.test(f))await items.checkLib(f,await fs.readFile(path.join(root,f)));
-    }
-    await enroll(files);result.view=group?['group',group]:['all'];
-  }else if(a==='restore'){
-    const rules=items.selected(m.files,data.excluded);
-    for(const x of rules)if(!/[?*]/.test(x)&&/\.c$/i.test(x)&&raw.sources)await guard(root,p.safe(x));
-    items.restore(raw,rules);
-    result.note='已恢复 '+rules.length+' 项排除规则。';
-  }else if(a==='forget'){
-    if(!cfg.missing.some(x=>x.name===name&&x.field===m.field))throw Error(items.stale);
-    raw[m.field]=raw[m.field].filter(x=>!eq(p.safe(x,true),name));
-    if(m.field!=='includePaths')items.assign(raw,[name],'');
-    result.note='已移除失效引用。';
-  }else if(['include','uninclude','sortInclude'].includes(a)){
-    await validateFolder(folder);
-    const i=raw.includePaths?.findIndex(x=>eq(p.safe(x),folder))??-1;
-    if(a==='include')items.include(raw,folder);
-    else if(i<0)throw Error(items.stale);
-    else if(a==='uninclude')raw.includePaths.splice(i,1);
-    else items.shift(raw.includePaths,i,m.by);
-    result.note='已更新头文件搜索目录。';
-  }else if(a==='renameFile'||a==='renameFolder'){
-    if(data.missing.length)throw Error('请先处理失效引用。');
-    const isDir=a==='renameFolder',from=isDir?folder:m.file;
-    if(isDir){await validateFolder(from);if(from==='.')throw Error('工程根目录不能改名。');}
-    else {items.selected([from],data.files);await clean(from);}
-    const to=path.posix.join(path.posix.dirname(from),tree.leaf(name,isDir?'':path.extname(from)));
-    if(from===to)return {note:'名称没有变化。'};
-    if(eq(from,to))throw Error('仅改变大小写时，请先改为另一个名称。');
-    await checkVacant(to);
-    if(isDir)await items.checkFolder(path.join(root,from),from);
-    const move=items.relocate(raw,cfg,from,to,isDir);
-    if(isDir||/\.h$/i.test(from))plan=await tree.rewrite(root,cfg,from,to,move);
-    rename={from,to,move,isDir};
-    if(isDir)result.view=['folder',to];else result.selected=[to];
-    result.note='已改名为 '+to+'，更新 '+plan.length+' 份文件中的引用。';
-  }else throw Error('不支持的工程操作。');
-  p.validateGroups(raw);
-  const changed=JSON.stringify(raw)!==JSON.stringify(cfg.raw);
-  for(const f of created)await checkVacant(f.path);
-  if(rename){
-    const {from,to,isDir}=rename;
-    await guard(root,from,isDir);await checkVacant(to);
-    if(v.workspace.textDocuments.some(d=>d.isDirty&&d.uri.scheme==='file'&&
-      (eq(d.uri.fsPath,path.join(root,from))||isDir&&p.key(d.uri.fsPath).startsWith(p.key(path.join(root,from))+'/'))))
-      throw Error('请先保存待改名的文件和目录中的修改。');
+  if(m.action==='trashFile'){
+    const raw=JSON.parse(before.replace(/^\uFEFF/,'')),cfg=await read(root),data=items.model(root,cfg);
+    if(data.stamp!==m.stamp||JSON.stringify(raw)!==JSON.stringify(cfg.raw))throw Error(items.stale);
+    return trashFile(root,m,ready,{data,doc,before,version,raw});
   }
-  await guard(root,configFile);
-  if(items.model(root,await read(root)).stamp!==m.stamp||doc.isDirty||version!==doc.version||
+  if(picked?.some(u=>u.scheme!=='file'))throw Error('请选择本地文件。');
+  const dirty=(full,folder)=>v.workspace.textDocuments.some(d=>d.isDirty&&d.uri.scheme==='file'&&
+    (eq(d.uri.fsPath,full)||folder&&p.key(d.uri.fsPath).startsWith(p.key(full)+'/')));
+  const change=await service.plan(root,m,{before,picked:picked?.map(u=>u.fsPath),dirty,readText:f=>tree.buffer(root,f)});
+  if(change.unchanged)return {note:'名称没有变化。'};
+  if(change.deleteFolder)return {view:['all'],note:await tree.perform(root,{resourceUri:uri(root,change.deleteFolder)},m.action,ready,
+    {showWarningMessage:async()=> '删除空文件夹'})};
+  const {manifest:raw,changed,created,rename,mkdir}=change,result=describe(m,change),edit=new v.WorkspaceEdit();
+  const plan=await tree.documents(root,change.edits);
+  if((await service.inspect(root)).stamp!==m.stamp||doc.isDirty||version!==doc.version||
     plan.some(x=>x.doc.isDirty||x.doc.version!==x.version))throw Error(items.stale);
   ensureReady(ready);
   if(mkdir){await fs.mkdir(path.join(root,mkdir));return result;}
@@ -242,7 +157,7 @@ async function apply(root,m,ready,pick=pickFiles){
   for(const {doc:d,changes} of plan)for(const x of changes)edit.replace(d.uri,tree.docRange(d,x.at,x.end),x.name);
   for(const f of created)edit.createFile(uri(root,f.path),{overwrite:false,ignoreIfExists:false,contents:f.contents});
   if(rename)edit.renameFile(uri(root,rename.from),uri(root,rename.to),{overwrite:false,ignoreIfExists:false});
-  const saves=plan.map(x=>rename.move.map(relative(root,x.doc.uri.fsPath)));
+  const saves=plan.map(x=>x.saveAs);
   if(changed)saves.push(configFile);
   if(changed||created.length||rename||plan.length){
     if(!await v.workspace.applyEdit(edit))throw Error('工程更新未完成，请查看文件权限和工程清单。');
@@ -286,6 +201,7 @@ function attach(ctx,dirs,ui,out,refresh,select,current=()=>null){
     let closed=false,working=false,epoch=0,timer,focus=node;
     const active=()=>!closed&&v.workspace.isTrusted&&v.workspace.getWorkspaceFolder(uri(root))&&dirs().some(d=>eq(d,root));
     const ready=()=>active()&&!ui.busy()&&!ui.state?.()?.debug&&v.debug.activeDebugSession?.type!=='stc-link1d';
+    const conversion=require('./stc-convert-editor').create(root,ready);
     const send=m=>{if(!closed)void web.postMessage(m).then(undefined,()=>{});};
     async function show(result={}){
       const request=++epoch;
@@ -296,6 +212,7 @@ function attach(ctx,dirs,ui,out,refresh,select,current=()=>null){
         const entry=current();
         if(entry&&entry.project!==require('./distribution').pinned.project)data.unsupportedCLI=entry.version;
         if(closed||epoch!==request)return;
+        data.compatibility=conversion.summary(data.stamp);
         win.title='工程管理 · '+data.name;
         if(focus?.group)result.view=['group',focus.group];
         if(focus?.resourceUri){
@@ -312,7 +229,7 @@ function attach(ctx,dirs,ui,out,refresh,select,current=()=>null){
       timer=setTimeout(()=>{if(!working&&!closed)void show({passive:true});},300);
     };
     const watcher=v.workspace.createFileSystemWatcher(new v.RelativePattern(root,'**/{stc.json,*.[cChH],*.[lL][iI][bB]}'));
-    const subs=[watcher,watcher.onDidCreate(later),watcher.onDidDelete(later),
+    const subs=[conversion,watcher,watcher.onDidCreate(later),watcher.onDidDelete(later),
       watcher.onDidChange(u=>{if(path.basename(u.fsPath)==='stc.json')later();}),
       win.onDidChangeViewState(()=>{if(win.active&&active()){select(root);later();}}),
       web.onDidReceiveMessage(async m=>{
@@ -338,8 +255,14 @@ function attach(ctx,dirs,ui,out,refresh,select,current=()=>null){
           }else{
             if(writing)throw Error('另一个工程正在处理文件，请稍后重试。');
             lock=writing=true;
-            result=await apply(root,m,ready);
-            refresh();
+            if(['compatPreview','compatDiff','compatCancel','compatApply'].includes(m.action)){
+              result={note:await conversion.handle(m),view:['compatibility']};
+              if(m.action==='compatApply')refresh();
+            }else{
+              conversion.reset();
+              result=await apply(root,m,ready);
+              refresh();
+            }
           }
         }catch(e){
           result={error:e.message||String(e)};

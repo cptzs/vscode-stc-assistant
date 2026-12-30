@@ -2,11 +2,11 @@
 const v=require('vscode'),path=require('node:path');
 const {html}=require('./messages-panel');
 // This feed is local to one window. Only host-owned operation and problem IDs cross back.
-const viewId='stcAssistant.messages';
-function create(ctx){
-  const raw=v.window.createOutputChannel('STC助手');
+const viewId='mcuAssistant.messages';
+function create(ctx,makeOverview=require('./mcu-overview').create){
+  const raw=v.window.createOutputChannel('单片机开发助手');
   let view,serial=0,active,system,disposed=false,timer;
-  const overview=require('./overview').create(ctx,data=>{if(view?.visible)void view.webview.postMessage(data);},()=>!disposed&&!!view?.visible);
+  const overview=makeOverview(ctx,data=>{if(view?.visible)void view.webview.postMessage(data);},()=>!disposed&&!!view?.visible);
   const history=[],locations=new Map();
   function send(full=false){
     if(disposed||!view?.visible)return;
@@ -29,8 +29,7 @@ function create(ctx){
     item.log=(item.log+text).slice(-65536);
     if(!active&&text.trim()){
       const line=text.trim().split(/\r?\n/).at(-1);
-      item.text=line.startsWith('已校验并部署本地三份')?'寄存器头文件已就绪，可按 F12 查看。':
-        line.startsWith('当前 STC251-CLI ')?line.split(/\s{2,}/)[0]+' 已就绪':line.slice(0,240);
+      item.text=line.slice(0,240);
     }
     schedule();
   }
@@ -45,7 +44,7 @@ function create(ctx){
   function start(title,dir,project,action){
     // Reset the feed once at task start, never between build and programming.
     // Keep the Output channel, the last good memory report and SWD diagnosis.
-    if(action==='build'||action==='flash'){
+    if(action==='build'||action==='flash'||action==='debug'){
       clearTimeout(timer);timer=null;
       history.length=0;locations.clear();
     }
@@ -97,7 +96,7 @@ function create(ctx){
     if(m?.action==='raw'){raw.show(true);return;}
     const item=history.find(x=>x.id===m?.id);
     if(!item)return;
-    if(m.action==='stop'&&item===active&&!item.stopping)return v.commands.executeCommand('stcAssistant.stop',item.id);
+    if(m.action==='stop'&&item===active&&!item.stopping)return v.commands.executeCommand('mcuAssistant.stop',item.id);
     if(m.action==='copy')return v.env.clipboard.writeText(item.log);
     if(m.action==='locate'&&Number.isInteger(m.index)){
       const loc=locations.get(item.id)?.[m.index];
@@ -112,6 +111,8 @@ function create(ctx){
   const provider={resolveWebviewView(next){
     view=next;
     const web=view.webview;
+    // Set the policy before VS Code renders the webview with its new options.
+    web.html='<meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;">';
     web.options={enableScripts:true,localResourceRoots:[]};
     const listen=web.onDidReceiveMessage(m=>{
       if(view===next)void dispatch(m).catch(e=>{if(!disposed)appendLine('操作未完成  '+e.message);});
@@ -121,10 +122,10 @@ function create(ctx){
     web.html=html();send(true);
   }};
   ctx.subscriptions.push(raw,overview,v.window.registerWebviewViewProvider(viewId,provider),
-    v.commands.registerCommand('stcAssistant.clearMessages',clear),
-    v.commands.registerCommand('stcAssistant.rawLog',()=>raw.show(true)),
+    v.commands.registerCommand('mcuAssistant.clearMessages',clear),
+    v.commands.registerCommand('mcuAssistant.rawLog',()=>raw.show(true)),
     {dispose(){disposed=true;clearTimeout(timer);locations.clear();history.length=0;view=undefined;}});
-  return {downloaded:overview.downloaded,bindQuick:overview.bindQuick,swdResult:overview.swdResult,select:overview.select,diagnosis:overview.diagnosis,operation:overview.operation,show,append,appendLine,start,progress,summary,usage,problems,finish,
+  return {overview,select:overview.select,diagnosis:overview.diagnosis,operation:overview.operation,show,append,appendLine,start,progress,summary,usage,problems,finish,
     info(text){if(!active)system=null;appendLine(text);if(!active){system.text=text.slice(0,480);send(true);void show();}else summary(text);}};
 }
 module.exports={create};

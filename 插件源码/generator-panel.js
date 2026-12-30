@@ -5,10 +5,11 @@ const blocks={
   '#BASIC#':require('./peripheral-base').toString(),
   '#COMPONENTS#':require('./peripherals').toString(),
   '#FONT#':JSON.stringify(require('./oled-font.json')),
+  '#COMPAT#':JSON.stringify(require('./stc-compat')).replace(/</g,'\\u003c'),
   '#GENERATOR#':require('./generator').factory.toString()
 };
 function html(){
   const nonce=randomBytes(18).toString('hex');
-  return view.replace(/#(?:BASIC|COMPONENTS|FONT|GENERATOR|NONCE)#/g,key=>key==='#NONCE#'?nonce:blocks[key]);
+  return view.replace(/#(?:BASIC|COMPONENTS|FONT|COMPAT|GENERATOR|NONCE)#/g,key=>key==='#NONCE#'?nonce:blocks[key]);
 }
 module.exports={html};

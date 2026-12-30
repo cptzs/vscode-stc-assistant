@@ -59,11 +59,15 @@ function remap(text,snap){
   }
   return text;
 }
-async function outputDir(dir){
+async function outputDir(dir,cli=false){
   const build=path.join(dir,'build');
   await fs.mkdir(build,{recursive:true});
   if(!(await fs.lstat(build)).isDirectory())throw Error('build 必须是工程内的普通目录。');
-  return build;
+  if(!cli)return build;
+  const folder=path.join(build,'CLI-Build');
+  await fs.mkdir(folder,{recursive:true});
+  if(!(await fs.lstat(folder)).isDirectory())throw Error('CLI-Build 必须是工程内的普通目录。');
+  return folder;
 }
 async function publish(filename,data){
   const existing=await fs.lstat(filename).catch(e=>{if(e.code!=='ENOENT')throw e;});
@@ -93,11 +97,10 @@ async function staleMap(out){
     if((await fs.lstat(out)).isDirectory()&&(await fs.lstat(file)).isFile())await fs.rename(file,file+'.stale-'+Date.now());
   }catch{}
 }
-async function build(snap,cache,entry,log,write=false,libraryNames=null,step=()=>{}){
+async function build(snap,cache,entry,log,write=false,libraryNames=null,step=()=>{},cli=false){
   const cfg=snap.config,t=cfg.target,isLib=!!libraryNames;
   if((isLib||snap.libs.length)&&entry.version==='0.93'&&!cfg.chip.edata)
     throw Error('官方 CLI 0.93 的 8 位库工具未通过测试。请将模块的 .c 和 .h 直接放入 STC8 工程。');
-  if(isLib && entry.legacy)throw Error('旧版只安装了工程编译器，请在编译器管理中部署完整工具。');
   const active=isLib?libraryNames:cfg.sources;
   const inputs=active.map(source=>{
     const f=snap.files.find(f=>f.path===source);
@@ -141,7 +144,7 @@ async function build(snap,cache,entry,log,write=false,libraryNames=null,step=()=
     }
     log(shown);
     if(write){
-      const out=await outputDir(snap.dir);
+      const out=await outputDir(snap.dir,cli);
       const dest=path.join(out,output);
       // Only publish matching outputs. A cancelled compile leaves the last good pair intact.
       let meta;
@@ -174,13 +177,13 @@ async function build(snap,cache,entry,log,write=false,libraryNames=null,step=()=
     step.check?.();
     return result;
   }catch(e){
-    if(e.code==="STC_STOP")throw e;
+    if(e.code==="MCU_STOP")throw e;
     if(e.transcript){
       e.transcript=remap(e.transcript,snap);
       log(e.transcript);
     }
-    if(auto)await staleMap(path.join(snap.dir,'build'));
-    if(write&&!isLib){
+    if(auto&&!cli)await staleMap(path.join(snap.dir,'build'));
+    if(write&&!isLib&&!cli){
       const dest=path.join(snap.dir,'build',output);
       try{
         if((await fs.lstat(path.dirname(dest))).isDirectory() && (await fs.lstat(dest)).isFile()){

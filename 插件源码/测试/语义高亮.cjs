@@ -34,7 +34,8 @@ const source=[
  'void main(void) { Tick(); channel++; }'
 ].join('\r\n');
 for(const [target,chip] of Object.entries(p.devices)){
-  const file=path.join(__dirname,'..','offline','include',chip.header);
+  const base=process.argv.includes('--installed')?path.join(process.env.APPDATA,'Code','User','globalStorage','lidranger.stc-assistant'):path.join(__dirname,'..','offline');
+  const file=path.join(base,'include',chip.header);
   const globals=new Map(intel.parse(fs.readFileSync(file,'utf8'),chip.header).map(x=>[x.name,x.type==='Constant'?'macro':'variable.global']));
   const rows=paint(source.replace('STC8A8K64D4.H',chip.header),globals);
   same(rows,'power','variable.global',3);same(rows,'channel','variable.global',2);
@@ -86,6 +87,33 @@ same(use,'ON','macro',2);same(use,'blink','function',1);same(use,'led','variable
 assert.deepEqual([...env],before,'document macros leaked into shared scope');
 const fn=paint('void (*handler)(void); void call(void (*cb)(void)){cb();handler();}');
 same(fn,'handler','variable.global',2);same(fn,'cb','parameter',2);
+const interrupts=[
+ '#define TIMER_VECTOR 1',
+ 'static void Tick(void)',
+ '  INTERRUPT(TIMER_VECTOR) USING(2) { uint8_t x = 1; x++; }',
+ 'void Rx(void) INTERRUPT(4) STC_USING(1) { }',
+ 'STC_ISR(Legacy, 0) { }'
+].join('\r\n');
+for(const seed of [undefined,s.analyze(s.scan(require('../stc-compat').header))]){
+  const painted=paint(interrupts,seed);
+  for(const n of ['Tick','Rx','Legacy'])same(painted,n,'function',1);
+  same(painted,'TIMER_VECTOR','macro',2);same(painted,'INTERRUPT','macro',2);
+  same(painted,'USING','macro',1);same(painted,'STC_USING','macro',1);same(painted,'x','variable.local',2);
+}
+const aliases='SBIT(Led, P1, 0);\nSBIT_ADDR(Latch, 0x93);\nvolatile uint8_t xdata Buffer[4] AT(0x0100);\n'+
+ 'void Tick(void){Led = Latch; Buffer[0] = Led;}';
+for(const seed of [undefined,s.analyze(s.scan(require('../stc-compat').header))]){
+  for(const prefix of ['','STC_']){
+    const painted=paint(aliases.replace(/\b(SBIT|SBIT_ADDR|AT)\(/g,prefix+'$1('),seed);
+    for(const id of ['SBIT','SBIT_ADDR','AT'])same(painted,prefix+id,'macro',1);
+    same(painted,'Led','variable.global',3);same(painted,'Latch','variable.global',2);same(painted,'Buffer','variable.global',2);
+  }
+}
+same(paint('int AT(int x) { return x; }'),'AT','function',1);
+const declared=[];
+s.analyze(s.scan(interrupts),undefined,undefined,undefined,undefined,(t,k)=>{if(k==='function')declared.push(t.s);});
+assert.deepEqual(declared,['Tick','Rx','Legacy']);
+same(paint('void INTERRUPT(void) {}'),'INTERRUPT','function',1);
 assert.equal(s.scan(code,{isCancellationRequested:true}),undefined);
 for(const partial of ['/* led','char *s="unclosed','void f(int a,','} { #','int a = ;','x = 0xffUL;','sbit test = P1^','void f(){((((((('])paint(partial);
 assert(pkg.contributes.semanticTokenScopes.every(x=>x.language==='stc-c'));

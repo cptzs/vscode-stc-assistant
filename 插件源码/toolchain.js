@@ -5,8 +5,7 @@ const bundled=require('node:fs').existsSync(path.join(__dirname,'offline',dist.n
 const key='stcAssistant.compilers.1';
 function create(ctx,out,refresh){
   const home=ctx.globalStorageUri.fsPath;
-  const options=()=>require('./upgrade').options(v.workspace);
-  const legacy={version:'0.93',dir:path.join(home,'0.93'),project:dist.pinned.project,legacy:true};
+  const options=()=>v.workspace.getConfiguration('stcAssistant');
   const prefs=()=>ctx.globalState.get(key,{list:[]});
   const describe=(it)=>({...it,dir:dist.location(home,it)});
   const status={label:'等待打开工程',current:null,available:null,detail:''};
@@ -25,7 +24,6 @@ function create(ctx,out,refresh){
       const cached=describe(dist.pinned);
       if(await dist.verified(cached,true))return cached;
     }
-    if(!record && await dist.verified(legacy))return legacy;
   }
   async function activate(entry){
     const old=prefs();
@@ -65,7 +63,7 @@ function create(ctx,out,refresh){
         step?.check?.();
         return await activate(result);
       } catch(e){
-        if(e.code==='STC_STOP'){status.current=old;set(old?'已就绪':'未部署');throw e;}
+        if(e.code==='MCU_STOP'){status.current=old;set(old?'已就绪':'未部署');throw e;}
         lastFailure=Date.now();status.current=old;
         set(old?'继续使用原版本':'需要配置',e.message);
         out.appendLine('部署未完成  '+e.message);
@@ -94,7 +92,7 @@ function create(ctx,out,refresh){
   async function ensure(manual=false,step){
     if(operation){try{return await operation;}catch(e){if(!manual)return;}}
     let current=await running();
-    if(current&&!current.legacy){
+    if(current){
       // Keep the read-only resource check side-effect free. Register the
       // recovered entry only when the compiler is actually requested.
       const known=prefs();
@@ -117,10 +115,9 @@ function create(ctx,out,refresh){
         const entry=await setup({step});
         return entry;
       }catch(e){
-        if(e.code==='STC_STOP')throw e;
+        if(e.code==='MCU_STOP')throw e;
         lastFailure=Date.now();
         out.appendLine('自动部署未完成  '+e.message);
-        if(current?.legacy){status.current=current;set('兼容旧版，仅编译工程');return current;}
         set('需要配置',e.message);
         if(!manual) {
           v.window.showWarningMessage('本地编译器部署未完成，请检查官方资源。','编译器管理')
@@ -130,8 +127,7 @@ function create(ctx,out,refresh){
       }
     }
     status.current=current;
-    if(!current)set('未部署');
-    else set('兼容旧版，仅编译工程',current.dir);
+    set('未部署');
     if(manual&&!current){
       if(!bundled){await v.commands.executeCommand('stcAssistant.resources');return;}
       return manage(step);
@@ -180,6 +176,6 @@ function create(ctx,out,refresh){
     if(item)out.info('当前使用 STC251-CLI '+item.version+'。');
     return item;
   }
-  return {ensure,start,manage,status,setup,checkUpdates,switchTo,running};
+  return {activate,ensure,start,manage,status,setup,checkUpdates,switchTo,running};
 }
 module.exports={create};

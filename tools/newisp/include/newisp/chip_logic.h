@@ -14,6 +14,7 @@
 #include <cstdint>
 #include <memory>
 
+#include "newisp/assistant_options.h"
 #include "newisp/IChannel.h"
 #include "newisp/hid_channel.h"
 #include "newisp/chip_table.h"
@@ -529,6 +530,11 @@ namespace newisp {
     // entry the vendor calibrated.
     inline bool IsFrequencyInMenu(const std::string& chipName, uint32_t freq)
     {
+        // Full model names have separate UART menus. USB additionally requires
+        // the validated HID trim. A generic series cannot identify these dies.
+        const uint16_t id = chipName=="STC8A8K64D4"?0xF7F4:chipName=="STC32F12K54"?0xF874:
+            chipName=="STC32G12K128"?0xF7E3:chipName=="STC32G144K246"?0xF8D1:0;
+        if (id) return freq && AssistantChip(id).permits(freq);
         FrequencyMenu m = FrequencyMenuFor(chipName);
         for (int i = 0; i <= m.maxIdx; ++i) {
             if (m.hz[i] == freq) return true;

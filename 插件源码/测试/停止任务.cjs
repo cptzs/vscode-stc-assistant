@@ -43,7 +43,9 @@ const {display}=require('../display'),{Adapter}=require('../debug');
 Module._load=load;
 async function main(){
  const root=path.resolve(__dirname,'..');
- const entry=await dist.deploy(lab,dist.readArchive(fs.readFileSync(path.join(root,'offline',dist.nameFor('0.93'))),'0.93'));
+ const entry=process.argv[2]?{...dist.pinned,dir:path.resolve(process.argv[2])}:
+   await dist.deploy(lab,dist.readArchive(fs.readFileSync(path.join(root,'offline',dist.nameFor('0.93'))),'0.93'));
+ assert(await dist.verified(entry),'Expected verified local STC CLI');
  const dir=path.join(lab,'project');
  fs.cpSync(path.resolve(root,'..','Link1D调试','STC32F12K54'),dir,{recursive:true});
  const snap=await p.snapshot(dir),build=step=>compiler.build(snap,lab,entry,no,true,null,step);
@@ -52,7 +54,7 @@ async function main(){
  // Trigger cancellation only after the compiler child has been created.
  const on=task.signal.addEventListener.bind(task.signal);let spawned=false;
  task.signal.addEventListener=(name,fn,opts)=>{on(name,fn,opts);spawned=true;setTimeout(task.stop,25);};
- await assert.rejects(build(task),e=>e.code==='STC_STOP');assert(spawned);
+ await assert.rejects(build(task),e=>e.code==='MCU_STOP');assert(spawned);
  assert.deepEqual([old.hex,old.debugFile].map(f=>fs.readFileSync(f)),data);
  const again=await build(createTask(no));assert(again.debugFile);assert.equal(again.bytes,old.bytes);
  console.log('PASS cancel live CLI, preserve HEX + debug map, then rebuild');
@@ -64,10 +66,10 @@ async function main(){
        if(!stopping){events.push(n);if(n===(mode==='wait'?5:25))step.stop();}
      });
      const t=flash.invoke(flash.args(c,'fixture.hex'),c.target,no,lab,step);
-     if(mode==='wait'){await assert.rejects(t,e=>e.code==='STC_STOP');assert(child.killed);assert(!step.didWrite());}
+     if(mode==='wait'){await assert.rejects(t,e=>e.code==='MCU_STOP');assert(child.killed);assert(!step.didWrite());}
      else{
        if(mode==='fault')await assert.rejects(t,/下载器返回 6/);
-       else{await t;assert(step.didWrite());assert.throws(step.check,e=>e.code==='STC_STOP');}
+       else{await t;assert(step.didWrite());assert.throws(step.check,e=>e.code==='MCU_STOP');}
        assert(!child.killed);assert(step.stopping());assert.equal(child.exitCode,mode==='write'?0:6);
      }
    }
@@ -75,11 +77,11 @@ async function main(){
  }
  let id=0,done=[],releases=0;const ctx={subscriptions:[]};
  const out={start:()=>++id,appendLine:no,progress:no,finish:(...args)=>done.push(args)};
- const ui=display(ctx,out),stop=cmds['stcAssistant.stop'];
+ const ui=display(ctx,out),stop=cmds['mcuAssistant.stop'];
  const session={type:'stc-link1d',id:'fixture'},steps=[];
  const link={ask:async cmd=>{steps.push(cmd);return {running:cmd==='go',pc:0xff0000};},end:async()=>steps.push('end')};
  adapter=new Adapter(link,{symbols:[]},out,()=>{releases++;});adapter.running=true;
- await ui.run('linkDebug',dir,async step=>{step.bindDebug(session,adapter);return {bytes:3};});
+ await ui.run('debug',dir,async step=>{step.bindDebug(session,adapter);return {bytes:3};});
  assert(ui.busy());assert.equal(await stop(id+2),false);assert.equal(target,undefined);
  assert.equal(await stop(id),true);assert.equal(target,session);assert.equal(await stop(id),false);
  assert.equal(releases,1);assert.deepEqual(steps,['halt','clear','go','end']);assert(!ui.busy());assert.equal(done[0][0],'success');

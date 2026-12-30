@@ -52,3 +52,13 @@ allow 100 ms rather than 30 ms for the first RX byte after each serial wake,
 extend the quiet interval during a partial status response to 110 ms, check
 the wake write and log the pulse count. The 2400 baud calibration/wakeup
 rate and the write baud selected by the project are unchanged.
+
+2026-12-30 change by STC Assistant contributors in include/newisp/session.h,
+src/cli/session.cpp and tests/test_protocol_framing.cpp. For assistant
+STC8A8K64D4 manual UART detect and gated burn operations, poll for a wake
+response for 30 ms when no input is available. Keep a minimum of 36 s of
+idle listening per port open. The external reset path still waits 180 ms
+and limits the number of wakes to 30. Read again at the deadline before a
+new wake and retain the existing fragmented frame checks. The first sent
+wake in each round now includes wait_ms for the host. Replay tests use a
+simulated monotonic clock and a memory channel.

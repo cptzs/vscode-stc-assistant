@@ -46,6 +46,13 @@ namespace {
                     CHECK(opts==before);
                 }
                 for(const std::string m : {"uart","usb","swd0","swd1","swd2","swd3"}){
+                    if((id==0xf8d1 && m=="usb") || (id==0xf7e3 && m!="uart")){
+                        const auto before=opts;
+                        CHECK(!AssistantInterface(part,false,m));
+                        CHECK(!AssistantOptions(part,x,msr,opts,m,24000000u));
+                        CHECK(opts==before);
+                        continue;
+                    }
                     CHECK_EQ(AssistantOptions(part,x,msr,opts,m,56000000u),id!=0xf7f4);
                     if(id==0xf7f4)continue;
                     CHECK_EQ(opts[34],(m=="uart" || m=="usb")?0x3e:0x1e+64*(m.back()-'0'));
@@ -73,13 +80,21 @@ namespace {
         CHECK(!AssistantCloseClock(52000000,24000000));
         for (bool hid : {false, true}) {
             CHECK(AssistantTargetMatches(0xF874, "STC32F12K54", "STC32F12K54", hid));
-            CHECK(AssistantTargetMatches(0xF7E3, "STC32G12K128", "STC32G12K128", hid));
+            CHECK_EQ(AssistantTargetMatches(0xF7E3, "STC32G12K128", "STC32G12K128", hid),!hid);
             CHECK(AssistantTargetMatches(0xF8D1, "STC32G144K246", "STC32G144K246", hid));
             CHECK(!AssistantTargetMatches(0xF874, "STC32F12K54", "STC32G12K128", hid));
             CHECK(!AssistantTargetMatches(0xF7E3, "STC32G12K128", "STC32F12K54", hid));
             CHECK(!AssistantTargetMatches(0xF873, "STC32F12K54", "STC32F12K54", hid));
             CHECK(!AssistantTargetMatches(0xF874, "STC32F12K54", nullptr, hid));
         }
+        CHECK(!AssistantCanProgram(0xF8D1,true));
+        CHECK(AssistantCanProgram(0xF8D1,false));
+        CHECK(!AssistantCanProgram(0xF7E3,true));
+        CHECK(AssistantCanProgram(0xF7E3,false));
+        CHECK(!AssistantInterface(0xf7e3,true,""));
+        CHECK(AssistantSerialOnly("STC32G12K128"));
+        CHECK(!AssistantSerialOnly("STC32G144K246"));
+        CHECK(!AssistantSerialOnly(nullptr));
         CHECK(AssistantTargetMatches(0xF7F4, "STC8A8K64D4", "STC8A8K64D4", false));
         CHECK(!AssistantTargetMatches(0xF7F4, "STC8A8K64D4", "STC8A8K64D4", true));
         CHECK_EQ(ProtoIdxFromChipName("STC32F12K54"), kProtoIdxStc32);
@@ -198,17 +213,15 @@ namespace {
         CHECK(IsFrequencyInMenu("STC8A8K64S4A12", 45000000u));
         CHECK(!IsFrequencyInMenu("STC8A8K64S4A12", 45158400u));
 
-        // 60 MHz belongs to the 32G144K246 menu, whose ceiling comes from its
-        // 72 MHz IRC band and programmable HPLL. Note what this does *not*
-        // claim: an older STC32G (12K128 and relatives) is not separated from
-        // the 144K246 here, so it is offered the same 60 MHz menu entry. The
-        // option stage has no trim triple for an old STC32G at that frequency,
-        // and refusing by name is the correct outcome -- adding a part-number
-        // special case would replace that honest refusal with a guess about
-        // which silicon a name maps to.
+        // Exact part names have separate menus even when the protocol slot is shared.
         CHECK(IsFrequencyInMenu("STC32G144K246", 60000000u));
-        CHECK(IsFrequencyInMenu("STC32G12K128", 60000000u));
-        CHECK(IsFrequencyInMenu("STC32G12K128", 48000000u));
+        CHECK(!IsFrequencyInMenu("STC32G12K128", 60000000u));
+        CHECK(!IsFrequencyInMenu("STC32G12K128", 48000000u));
+        CHECK(IsFrequencyInMenu("STC32G12K128", 35000000u));
+        CHECK(IsFrequencyInMenu("STC32G12K128", 27000000u));
+        CHECK(IsFrequencyInMenu("STC32F12K54", 56000000u));
+        CHECK(!IsFrequencyInMenu("STC32F12K54", 60000000u));
+        CHECK(IsFrequencyInMenu("STC32G144K246", 50803200u));
 
         // 27.000 is in five of the six menus but not the 32G144K246 one.
         CHECK(IsFrequencyInMenu("STC8H8K64U", 27000000u));
@@ -218,9 +231,9 @@ namespace {
         CHECK(IsFrequencyInMenu("STC15F104E", 27000000u));
         CHECK(!IsFrequencyInMenu("STC32G144K246", 27000000u));
 
-        // 32.000 is a 32G144K246 menu entry with no measured trim, so it is not
-        // selectable; no other family offers it at all.
-        CHECK(!IsFrequencyInMenu("STC32G144K246", 32000000u));
+        // UART can calibrate 32 MHz. USB has no trim for that value.
+        CHECK(IsFrequencyInMenu("STC32G144K246", 32000000u));
+        CHECK(!HasTrimFor(32000000u));
         CHECK(!IsFrequencyInMenu("STC8H8K64U", 32000000u));
 
         // 8G and 15 have 12 identical entries, but they are still two tables.

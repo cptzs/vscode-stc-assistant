@@ -5,6 +5,7 @@
 #include <vector>
 #include <cstdint>
 #include <string>
+#include "newisp/assistant_target.h"
 namespace newisp {
 struct AssistantProfile {
     uint32_t capacity, step, unit;
@@ -56,9 +57,11 @@ inline uint32_t AssistantCodeSize(uint16_t id,uint8_t wire) {
 // A one-shot choice is supplied only to a confirmed serial burn. No chip
 // option is changed by reading a project, enumerating ports or inspecting HEX.
 inline bool AssistantInterface(uint16_t id,bool hid,const std::string& mode) {
+    if(id==0xf7e3)return !hid && (mode.empty() || mode=="uart");
     if(mode.empty())return true;
     if(hid || (id!=0xf874 && id!=0xf7e3 && id!=0xf8d1))return false;
-    if(mode=="uart" || mode=="usb")return true;
+    if(mode=="uart")return true;
+    if(mode=="usb")return AssistantCanProgram(id,true);
     return mode.size()==4 && mode.substr(0,3)=="swd" &&
            mode.back()>='0' && mode.back()<='3';
 }

@@ -1,16 +1,18 @@
 <p align="center">
-  <img src="插件源码/icon.png" width="104" height="104" alt="STC助手芯片图标">
+  <img src="插件源码/icon.png" width="104" height="104" alt="单片机开发助手图标">
 </p>
 
-<h1 align="center">STC Assistant for VS Code</h1>
+<h1 align="center">MCU Assistant for VS Code</h1>
 
-<p align="center"><strong>STC助手 · 个人单片机开发工具</strong><br>
+<p align="center"><strong>单片机开发助手 · STC8 / STC32 / STM32</strong><br>
 从空白的 <code>main.c</code> 到多文件工程，编写、编译、下载和调试都在同一个窗口。</p>
 
 <p align="center">
-  <a href="https://github.com/cptzs/vscode-stc-assistant/releases/latest/download/STC-Assistant.vsix"><strong>下载最新版 VSIX ↓</strong></a>　·　
-  <a href="BUILD.md">安装与配置</a>　·　
+  <a href="https://github.com/cptzs/vscode-stc-assistant/releases/tag/v3.1.1"><strong>下载 3.1.1</strong></a>　·
+  <a href="BUILD.md#311-安装">安装指南</a>　·
+  <a href="docs/3.1.1/版本说明.md">正式版范围</a>　·　
   <a href="docs/README.md">使用手册</a>　·　
+  <a href="docs/3.0.0/CLI能力与环境.md">Agent CLI</a>　·　
   <a href="示例工程">示例工程</a>　·　
   <a href="https://github.com/cptzs/vscode-stc-assistant/issues">反馈问题</a>
 </p>
@@ -19,23 +21,29 @@
 
 <p align="center"><sub>STC32G12K128 · 定时器与 LED · STC251-CLI 0.93 编译通过 · ROM 占用 131 B</sub></p>
 
-## 开始使用
+## 安装 3.1.1
 
-STC助手是为 STC8 和 STC32 开发者打造的社区扩展。支持 **Windows x64 · VS Code 1.106+**。开发板接上电脑之前，就能写代码、生成外设配置、检查语法和编译 HEX。
+支持 **Windows x64** 和 **VS Code 1.106 及以上版本**。先下载公共核心，再选芯片对应的组件。两个品牌可以同时安装。
 
-从 2.17.3 或更早版本切换，请先[禁用旧版并迁移本机资源](BUILD.md#从旧版升级)。新版发布者为 **lidranger**。
+| 安装包 | 用途 |
+| --- | --- |
+| [MCU-Assistant.vsix](https://github.com/cptzs/vscode-stc-assistant/releases/download/v3.1.1/MCU-Assistant.vsix) | **必装**。工程管理、开发环境管理中心、串口助手和 Agent CLI |
+| [STC-Assistant.vsix](https://github.com/cptzs/vscode-stc-assistant/releases/download/v3.1.1/STC-Assistant.vsix) | STC8 和 STC32 工程、代码生成、编译和串口 ISP |
+| [STM-Assistant.vsix](https://github.com/cptzs/vscode-stc-assistant/releases/download/v3.1.1/STM-Assistant.vsix) | STM32F103 的 CMSIS、HAL、CubeMX 工程，以及 SWD 下载和调试 |
 
-1. **安装扩展**　[下载 STC-Assistant.vsix](https://github.com/cptzs/vscode-stc-assistant/releases/latest/download/STC-Assistant.vsix)。按 `Ctrl+Shift+X`，在扩展面板右上角选 **… → 从 VSIX 安装**，选择刚下载的文件。也可查看[版本说明和校验文件](https://github.com/cptzs/vscode-stc-assistant/releases/latest)。
-2. **检查本机**　打开左侧 **STC助手**。首次缺少资源时，**配置开发环境** 会自动打开。随时可从 **工具栏 → … → 检查并部署官方资源** 重新进入。检查本机无需联网。
-3. **补齐缺失项**　阅读并勾选使用确认，点击 **下载并部署**。资源页只列 **STC251-CLI** 和 **STC芯片头文件库** 两项。扩展从 STC 官方站点自动获取缺失内容，完成校验和试编译。已有资源会复用，全部就绪后可以断网开发。
+[校验文件](https://github.com/cptzs/vscode-stc-assistant/releases/download/v3.1.1/SHA256.txt) · [源码快照](https://github.com/cptzs/vscode-stc-assistant/releases/download/v3.1.1/MCU-Assistant-3.1.1-source.zip) · [离线安装](BUILD.md#离线部署和工具检查)
 
-> **官方资源的使用范围**　通过此功能取得的资源仅供个人学习或兴趣开发，不用于商用发布。请尊重 STC 版权并遵守适用许可和开源协议。扩展本身与独立下载器的许可见[组件说明](THIRD_PARTY.md)。
+从 2.x 升级时请先停用旧版，再装同版核心和品牌组件。
 
-### 第一次编译
+1. **安装**　按 Ctrl+Shift+X，点 **… → 从 VSIX 安装**。先装 MCU-Assistant，再按需安装同一版本的 STC-Assistant 和 STM-Assistant。保存工作并重新加载窗口。
+2. **配置**　进入 **单片机开发助手 → 开发环境管理中心**。选目标系列后在线安装并缓存，或导入已有离线资源。微软 C/C++ 扩展另行安装。
+3. **编译**　新建工程或打开已有工程，打开源文件按 **F7**。右侧概览会显示诊断和存储占用。此步骤无需连接开发板。
 
-1. 在左侧 **STC助手 → 新建工程** 选择芯片，也可以直接打开[对应芯片的示例文件夹](示例工程)。工程根目录中应有 `stc.json`。
-2. 打开 `main.c`，等待工具栏显示 **CLI 0.93 · 已就绪**。在源码编辑器按 **F7**，右侧 **STC 概览** 会显示 HEX 大小、各存储区占用和编译消息。编译无需连接开发板。
-3. 需要写入时，先核对板型、接口、主频、复位引脚和 EEPROM 分区，再按 **Ctrl+F7** 编译并下载。操作会覆盖板上程序。对于已启用 SWD 的 STC32，可连接 Link1D，按 **F5** 启动[源码调试](Link1D调试)。
+**设备限制**　STC32G12K128 只用串口 ISP。STC32G144K246 的 USB 写入曾在擦除后失败，现限读并阻止切入 USB。建议该型号仅做参数核对。STM32F103 的 DAPLink 有历史实板记录，ST-LINK 的 SWD 下载和调试仍待实板验收。核对型号、接口、授权和备份后再操作，**Ctrl+F7** 和 **F5** 都可能覆盖板上程序。
+
+通过助手取得的 STC 官方资源仅供个人学习或兴趣开发，不用于商用发布。请尊重厂商版权并遵守适用许可。详见[组件说明](THIRD_PARTY.md)。
+
+[正式版说明](docs/3.1.1/版本说明.md) · [工程和调试手册](docs/3.0.0/README.md) · [STM32F103 选型](docs/3.0.0/STM32器件选型.md) · [CLI 命令表](docs/3.0.0/CLI命令表.md) · [实板验证范围](docs/3.1.1/版本说明.md#硬件验证范围)
 
 ## 功能实览
 
@@ -79,16 +87,16 @@ STC助手是为 STC8 和 STC32 开发者打造的社区扩展。支持 **Windows
 
 </details>
 
-## 芯片与接口
+## STC 芯片与接口
 
 | 示例工程 | 编译目标 | 下载接口 | Link1D 源码调试 |
 | --- | --- | --- | --- |
 | [STC8A8K64D4](示例工程/STC8A8K64D4) | C51 | 串口 ISP | 暂不支持 |
-| [STC32F12K54](示例工程/STC32F12K54) | C251 兼容配置 | 串口、USB、SWD | 已做实板测试 |
-| [STC32G12K128](示例工程/STC32G12K128) | C251 | 串口、USB、SWD | 模拟验证 |
-| [STC32G144K246](示例工程/STC32G144K246) | C251 | 串口、USB、SWD | 模拟验证 |
+| [STC32F12K54](示例工程/STC32F12K54) | C251 兼容配置 | 串口、USB、SWD | 有早期实板记录，当前版待复测 |
+| [STC32G12K128](示例工程/STC32G12K128) | C251 | 仅串口 ISP | 暂停 SWD 和 USB ISP |
+| [STC32G144K246](示例工程/STC32G144K246) | C251 | USB 仅读取，串口和 SWD 待实测 | 模拟验证 |
 
-STC251-CLI 0.93 缺少 F12K54 原生目标，扩展借用 G12K128 的编译配置，按 F12K54 的程序空间和下载型号检查。请在上板前复核外设和绝对地址。两款 G 系列的 SWD 下载与调试还需真机验证。
+STC251-CLI 0.93 缺少 F12K54 原生目标，扩展借用 G12K128 的编译配置，按 F12K54 的程序空间和下载型号检查。请在上板前复核外设和绝对地址。上述实板结论不跨型号或接口推算。
 
 ## 自动硬件加速
 
@@ -105,13 +113,7 @@ STC251-CLI 0.93 缺少 F12K54 原生目标，扩展借用 G12K128 的编译配�
 
 ## 参与开发
 
-在 Windows 上准备 Git、PowerShell 7.2+ 和 Node.js 24，即可运行基础测试。此步骤无需厂商文件、开发板或额外 npm 依赖。
-
-```powershell
-git clone https://github.com/cptzs/vscode-stc-assistant.git
-Set-Location -LiteralPath '.\vscode-stc-assistant'
-.\test.ps1
-```
+请在 Git 克隆目录或随发布版提供的源码快照根目录，使用 PowerShell 7.2+ 和 Node.js 24 运行 `.\test.ps1`。如需打包，在 x64 Developer PowerShell 中运行 `.\build.ps1 -Test`。解压后的 `SOURCE.sha256` 用于核对快照内容及下载器源码清单，请保留。
 
 [安装与构建指南](BUILD.md)介绍资源部署、校验、故障排查和源码构建。反馈问题时请附芯片型号、接口、插件版本和最小复现步骤，移除个人路径、设备序列号和无关工程内容。
 

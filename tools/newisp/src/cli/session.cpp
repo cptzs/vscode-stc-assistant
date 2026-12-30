@@ -18,6 +18,7 @@
 #include "newisp/text.h"
 
 #include <cstdlib>
+#include <cstring>
 #include <cstdio>
 
 using namespace stc;
@@ -30,6 +31,14 @@ namespace newisp {
     using i18n::Tr;
 
     namespace {
+
+        std::string BslVersion(const McuStatus& status){
+            std::string result=std::to_string(status.bslVersion>>4)+"."+
+                               std::to_string(status.bslVersion&0x0F);
+            const auto c=status.bslStepping;
+            if ((c>='A'&&c<='Z') || (c>='a'&&c<='z')) result+=static_cast<char>(c);
+            return result;
+        }
 
         // ---------------------------------------------------------------
         //  Probing
@@ -78,7 +87,45 @@ namespace newisp {
             return false;
         }
 
+        // A USB bridge may split even the sync word. Length excludes 46 B9.
+        bool PendingStatus(const std::vector<uint8_t>& b) {
+            for (size_t i=0;i<b.size();++i) {
+                if (b[i]!=0x46) continue;
+                const size_t have=b.size()-i;
+                if (have>=2 && b[i+1]!=0xB9) continue;
+                if (have>=3 && b[i+2]!=0x68) continue;
+                if (have<5) return true;
+                const size_t length=2u+(unsigned(b[i+3])<<8)+b[i+4];
+                if (length>=8 && length<=512 && have<length) return true;
+            }
+            return false;
+        }
     } // namespace
+
+    bool ConfigureSerial(stcisp::IChannel& ch,bool parity,const LogFn& log) {
+        const bool events=std::getenv("STC_ASSISTANT_EVENTS")!=nullptr;
+        const uint32_t baud=ch.CurrentBaud();
+        if(!ch.IsOpen() || !baud)return false;
+        const auto matches=[&](){return ch.IsOpen() && ch.CurrentBaud()==baud && ch.EvenParity()==parity;};
+        bool ok=matches();
+        if(!ok) {
+            const bool switched=ch.SetParity(parity);
+            ok=switched && matches();
+            if(events && !ok)
+                log("STC_UART t="+std::to_string(NowMs())+" parity_retry=reopen error="+
+                    (switched?"state-mismatch":"set-failed")+UartRoundField());
+        }
+        if(!ok) {
+            ok=ch.Reopen(baud,parity) && matches();
+            if(events)
+                log("STC_UART t="+std::to_string(NowMs())+" parity_reopen baud="+
+                    std::to_string(baud)+" result="+(ok?"ok":"error")+UartRoundField());
+        }
+        if(events)
+            log("STC_UART t="+std::to_string(NowMs())+" parity="+(ch.EvenParity()?"even":"none")+" result="+(ok?"ok":"error")+UartRoundField());
+        if(!ok)log(Tr(Msg::ParitySwitchFailed));
+        return ok;
+    }
 
     // =======================================================================
     //  Bring-up
@@ -90,26 +137,65 @@ namespace newisp {
         std::vector<std::unique_ptr<IStcProtocol>>& protoList,
         const LogFn& log,
         std::atomic<bool>& stopReq,
-        const char* tag)
+        const char* tag,
+        const HandshakeClock& clock)
     {
         SessionResult res;
-        const int MAX_ROUNDS = 500;
-        const int PULSE_PER_ROUND = 200;
+        const bool synced=AssistantSyncRequested();
+        // 2026-12-30, STC Assistant. A manual reset has no release timestamp.
+        // Only shorten the silent wait for this target in the assistant.
+        const auto envIs=[](const char* key,const char* expected){
+            const char* v=std::getenv(key);
+            return v && std::strcmp(v,expected)==0;
+        };
+        const bool assistant8=ch.Kind()==stcisp::ChannelKind::Uart &&
+            envIs("STC_ASSISTANT_MCU","STC8A8K64D4") && envIs("STC_ASSISTANT_EVENTS","1") && tag &&
+            (std::strcmp(tag,"detect")==0 ||
+             (std::strcmp(tag,"burn")==0 && envIs("STC_ASSISTANT_ERASE_GATE","1")));
+        const bool manual8=assistant8 && !synced;
+        const unsigned waitMs=manual8?30:180;
+        const int MAX_ROUNDS = synced?1:500;
+        // Preserve at least 36 s of listening per unsynchronised open.
+        const int PULSE_PER_ROUND = synced?30:36000/static_cast<int>(waitMs);
+        const auto stamp=[&](){return " t="+std::to_string(clock.now())+UartRoundField();};
         const int RETRY_WAIT_MS = 500;
 
         if (protoList.empty()) return res;
-        bool resetDone = false;
+        bool resetDone = false, sawData=false;
+        const bool events=std::getenv("STC_ASSISTANT_EVENTS")!=nullptr;
+        unsigned wakes=0;
+        uartRound=1;
+        auto abortHandshake=[&](const char* reason){
+            res.got=false;
+            res.handshakeError=reason;
+            log("STC_UART phase=0 result="+res.handshakeError+" rx="+std::to_string(rxBuf.size())+
+                " wake="+std::to_string(wakes)+stamp());
+            if(ch.IsOpen())ch.Close();
+            return res;
+        };
+        auto receive=[&](){
+            auto data=ch.Read(1024,0);
+            if(!data.empty()){
+                sawData=true;
+                if(events)log("STC_UART t="+std::to_string(clock.now())+" status_chunk="+std::to_string(data.size())+" buffered="+std::to_string(rxBuf.size())+UartRoundField());
+            }
+            return data;
+        };
 
+#if defined(_WIN32)
+        if(synced && !assistant8)return abortHandshake("reset_config");
+#endif
         for (int round = 1; round <= MAX_ROUNDS && !res.got; ++round) {
+            uartRound=static_cast<unsigned>(round);
             if (stopReq.load()) break;
 
             if (!ch.Open(deviceId, 2400, protoList[0]->UseEvenParity())) {
                 log(Tr(Msg::LogSerialOpenFailed, tag));
                 res.openFailed = true;
-                return res;
+                return abortHandshake("open_error");
             }
 
-            if (!resetDone) {
+            if (!synced && !resetDone) {
                 resetDone = true;
                 log(Tr(Msg::LogResetPulse, tag));
                 ch.PulseReset(0, 250, 30);
@@ -117,6 +203,23 @@ namespace newisp {
 
             rxBuf.clear();
             ch.Flush();
+            if(ch.ReadFailed())return abortHandshake("read_error");
+#if defined(_WIN32)
+            if(synced){
+                if(!ch.IsOpen() || ch.CurrentBaud()!=2400 ||
+                   ch.EvenParity()!=protoList[0]->UseEvenParity())return abortHandshake("reset_config");
+                rxBuf=receive();
+                if(ch.ReadFailed())return abortHandshake("read_error");
+                if(!rxBuf.empty())return abortHandshake("reset_unexpected");
+                log("STC_UART event=RESET_WAIT"+stamp());
+                const char* error=AssistantPipeGrant(AssistantGate::Reset,stopReq);
+                if(error)return abortHandshake(error);
+                log("STC_UART event=RESET_RELEASED"+stamp());
+                rxBuf=receive();
+                if(ch.ReadFailed())return abortHandshake("read_error");
+                if(!rxBuf.empty())return abortHandshake("reset_unexpected");
+            }
+#endif
             log(Tr(Msg::LogHandshakeRound, { tag, std::to_string(round) }));
 
             std::vector<uint8_t> wake = { 0x7F };
@@ -124,25 +227,27 @@ namespace newisp {
             for (int p = 0; p < PULSE_PER_ROUND && !res.got; ++p) {
                 if (stopReq.load()) break;
 
-                if (!ch.Write(wake)) {
-                    log("STC_UART phase=0 result=write_error");
-                    ch.Close(); res.openFailed = true; return res;
-                }
+                if (!ch.Write(wake))return abortHandshake("write_error");
+                ++wakes;
 
+                if(events)log("STC_UART t="+std::to_string(clock.now())+" wake_tx="+std::to_string(p+1)+UartRoundField()+
+                    (p==0?" wait_ms="+std::to_string(waitMs):""));
                 bool gotAny = false;
                 {
-                    uint64_t t0 = NowMs();
-                    // Leave room for the first status bytes to cross a USB-UART
-                    // bridge before another 0x7F can reach the bootloader.
-                    while (NowMs() - t0 < 100) {
+                    const uint64_t t0 = clock.now();
+                    // Read once more at the deadline before sending another
+                    // wake. Any byte moves us into the full frame receive loop.
+                    for (;;) {
                         if (stopReq.load()) break;
-                        auto c = ch.Read(1024, 0);
+                        auto c = receive();
+                        if(ch.ReadFailed())return abortHandshake("read_error");
                         if (!c.empty()) {
                             rxBuf.insert(rxBuf.end(), c.begin(), c.end());
                             gotAny = true;
                             break;
                         }
-                        SleepMs(2);
+                        if (clock.now()-t0 >= waitMs) break;
+                        clock.sleep(2);
                     }
                 }
 
@@ -150,34 +255,40 @@ namespace newisp {
                     // Something answered. Keep reading until the line goes
                     // quiet: a status packet can arrive in several USB chunks,
                     // and parsing mid-packet would reject it.
-                    uint64_t lastDataMs = NowMs();
-                    uint64_t startMs = NowMs();
-                    const uint64_t MAX_MS = 400;
+                    uint64_t lastDataMs = clock.now();
+                    uint64_t startMs = clock.now();
+                    const uint64_t MAX_MS = 800;
                     const uint64_t QUIET_MS = 110;
 
-                    while ((NowMs() - startMs) < MAX_MS) {
+                    while ((clock.now() - startMs) < MAX_MS) {
                         if (stopReq.load()) break;
 
                         if (TryParseAll(protoList, rxBuf, res, log, tag)) {
-                            log("STC_UART wake="+std::to_string(p+1)+" rx_ms="+std::to_string(NowMs()-startMs));
+                            if(synced && res.st.magic!=0xF7F4)return abortHandshake("wrong_model");
+                            log("STC_UART wake="+std::to_string(p+1)+" rx_ms="+std::to_string(clock.now()-startMs)+
+                                stamp()+" bsl="+BslVersion(res.st));
                             break;
                         }
                         if (res.got) break;
 
-                        auto c2 = ch.Read(1024, 0);
+                        auto c2 = receive();
+                        if(ch.ReadFailed())return abortHandshake("read_error");
                         if (!c2.empty()) {
                             rxBuf.insert(rxBuf.end(), c2.begin(), c2.end());
-                            lastDataMs = NowMs();
+                            lastDataMs = clock.now();
                         }
                         else {
-                            if ((NowMs() - lastDataMs) >= QUIET_MS) break;
-                            SleepMs(3);
+                            if ((clock.now() - lastDataMs) >= QUIET_MS && !PendingStatus(rxBuf)) break;
+                            clock.sleep(3);
                         }
                     }
                 }
 
                 if (res.got) break;
 
+                if(stopReq.load())return abortHandshake("cancelled");
+                if(PendingStatus(rxBuf))return abortHandshake("partial_frame");
+                if(synced&&gotAny)return abortHandshake("invalid_frame");
                 if ((p + 1) % 20 == 0) {
                     log(Tr(Msg::LogPulseProgress, { tag,
                         std::to_string(round), std::to_string(p + 1),
@@ -186,14 +297,17 @@ namespace newisp {
             }
 
             if (res.got) break;
+            if(stopReq.load())return abortHandshake("cancelled");
+            if(synced)return abortHandshake("timeout");
             ch.Close();
             log(Tr(Msg::LogRoundNoResponse, { tag, std::to_string(round) }));
             for (int ms = 0; ms < RETRY_WAIT_MS; ms += 50) {
                 if (stopReq.load()) break;
-                SleepMs(50);
+                clock.sleep(50);
             }
         }
 
+        if(!res.got)return abortHandshake(stopReq.load()?"cancelled":sawData?"invalid_frame":"timeout");
         return res;
     }
 
@@ -257,6 +371,12 @@ namespace newisp {
         std::atomic<bool>& stopReq,
         const char* tag)
     {
+        if (ch.Kind() == stcisp::ChannelKind::Hid && AssistantSyncRequested()){
+            SessionResult result;
+            result.handshakeError="reset_config";
+            log("STC_UART phase=0 result=reset_config rx=0 wake=0"+UartStamp());
+            return result;
+        }
         if (ch.Kind() == stcisp::ChannelKind::Hid)
             return ConnectHid(ch, deviceId, rxBuf, protoList, log, stopReq, tag);
         return ConnectSerial(ch, deviceId, rxBuf, protoList, log, stopReq, tag);
@@ -413,7 +533,8 @@ namespace newisp {
         int DetectOneTransport(const BurnOptions& opts, const LogFn& log)
         {
             auto ch = MakeChannel(opts.useHid);
-            std::atomic<bool> stopReq{ false };
+            std::atomic<bool> localStop{ false };
+            auto& stopReq=opts.cancel?*opts.cancel:localStop;
             std::vector<uint8_t> rxBuf;
 
             auto probeList = MakeProbeList(opts.useHid);
@@ -423,6 +544,7 @@ namespace newisp {
             auto r = OpenSession(*ch, opts.deviceId, rxBuf, probeList, log,
                 stopReq, "detect");
 
+            if (!r.handshakeError.empty())return -1;
             if (r.openFailed) {
                 if (ch->IsOpen()) ch->Close();
                 log(opts.useHid ? Tr(Msg::DetectFailedNotHid)
@@ -438,15 +560,10 @@ namespace newisp {
 
             // Restore the parity the detected family needs before signing off,
             // so the chip leaves the ISP monitor in a defined state.
-            bool wantParity = true;
-            for (auto& p : probeList) {
-                if (p->Params().name == r.protoName) {
-                    wantParity = p->UseEvenParity();
-                    break;
-                }
-            }
-            if (ch->IsOpen() && ch->EvenParity() != wantParity) {
-                ch->SetParity(wantParity);
+            IStcProtocol* detected=nullptr;
+            for(auto& p:probeList)if(p->Params().name==r.protoName){detected=p.get();break;}
+            if(!detected || (!opts.useHid && !ConfigureSerial(*ch,detected->UseEvenParity(),log))){
+                ch->Close();return -1;
             }
 
             // Whether to hand the chip back to its user program depends on the
@@ -461,10 +578,7 @@ namespace newisp {
             // device present and does not break anything: an 8051U sitting in
             // its ISP monitor is exactly the state a burn wants.
             if (ch->IsOpen()) {
-                if (!opts.useHid && !probeList.empty()) {
-                    auto reset = probeList.front()->ProbeBuild({ 0xFF });
-                    if (!reset.empty()) ch->Write(reset);
-                }
+                if (!opts.useHid) detected->Disconnect(*ch);
                 ch->Close();
             }
             if (opts.useHid) {
@@ -495,6 +609,12 @@ namespace newisp {
                     i18n::LogKind::Attention));
             }
 
+            // Structured detect-only snapshot for the assistant. Keep ISP wire encoding here.
+            if (std::getenv("STC_ASSISTANT_EVENTS") && newisp::AssistantChip(r.st.magic).capacity) {
+                std::cout << "STC_STATUS_V1 " << std::to_string(r.st.magic) << " "
+                          << std::to_string(r.st.clockHz) << " " << std::to_string(r.st.msr[2]) << " "
+                          << std::to_string(newisp::AssistantCodeSize(r.st.magic, r.st.msr[4])) << "\n";
+            }
             log(Tr(Msg::DetectOk, chipName));
             PrintMcuInfo(r.st, r.protoName, log);
             PrintProtoParams(r.protoName, r.st, log);
@@ -526,7 +646,8 @@ namespace newisp {
             return 1;
         }
         auto ch = MakeChannel(opts.useHid);
-        std::atomic<bool> stopReq{ false };
+        std::atomic<bool> localStop{ false };
+        auto& stopReq=opts.cancel?*opts.cancel:localStop;
         std::vector<uint8_t> rxBuf;
         std::unique_ptr<IStcProtocol> proto;
 
@@ -545,6 +666,7 @@ namespace newisp {
         auto r = OpenSession(*ch, opts.deviceId, rxBuf, probeList, log, stopReq,
             opts.useHid ? "detect" : "burn");
 
+        if (!r.handshakeError.empty()) { closeCh(); return 1; }
         if (r.openFailed) {
             fail(opts.useHid ? Msg::BurnFailHidOpen : Msg::BurnFailSerialOpen);
             closeCh();
@@ -568,8 +690,9 @@ namespace newisp {
                 break;
             }
         }
-        if (ch->IsOpen() && ch->EvenParity() != wantParity) {
-            if (!ch->SetParity(wantParity)) log(Tr(Msg::ParitySwitchFailed));
+        if (!opts.useHid && !ConfigureSerial(*ch,wantParity,log)) {
+            log("STC_UART phase=1 attempt=1 result=parity_error"+UartStamp());
+            closeCh();return 1;
         }
 
         std::string chipName = ChipNameFromTable(st.magic);
@@ -582,6 +705,10 @@ namespace newisp {
             return 1;
         }
 
+        if (!AssistantCanProgram(st.magic,opts.useHid)) {
+            log("G144 USB ISP blocked before erase: unverified block protocol (02 46).");
+            closeCh();return 1;
+        }
         // Every part this tool knows answers on its serial ISP monitor, so
         // there is no transport gate to apply; the probe already decided
         // whether this chip is listening. An 8051U over serial is a supported
@@ -608,7 +735,8 @@ namespace newisp {
         if (!profile.capacity || !proto->SupportsEepromSplit() ||
             !newisp::AssistantReset(reset ? reset : "keep", st.msr[2], desired) ||
             !newisp::AssistantSplit(st.magic, opts.eepromBytes, st.msr[4], boundary) ||
-            (opts.freqExplicit && (!opts.targetFreq || !profile.permits(opts.targetFreq)))) {
+            (opts.freqExplicit && (!opts.targetFreq || !profile.permits(opts.targetFreq) ||
+                (opts.useHid && (opts.targetFreq == 32000000u || opts.targetFreq > 45158400u))))) {
             log("STC Assistant: incompatible reset, clock or EEPROM request, no erase.");
             closeCh(); return 1;
         }
@@ -822,10 +950,17 @@ namespace newisp {
             log(Tr(Msg::Prepare05Skipped));
         }
         // The extension can stop the handshake without racing the first erase.
+        if(stopReq.load()){closeCh();return 3;}
+#if defined(_WIN32)
+        if(AssistantSyncRequested()){
+            if(AssistantPipeGrant(AssistantGate::Erase,stopReq)!=nullptr){closeCh();return 3;}
+        }else
+#endif
         if (std::getenv("STC_ASSISTANT_ERASE_GATE") && !AssistantEraseGrant(std::cin, std::cerr)) {
             closeCh();
             return 3;
         }
+        if(stopReq.load()){closeCh();return 3;}
         progress(25);
 
         // ---- step 4: erase ----
@@ -877,4 +1012,3 @@ namespace newisp {
     }
 
 } // namespace newisp
-

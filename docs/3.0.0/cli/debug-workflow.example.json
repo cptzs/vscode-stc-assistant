@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "name": "首次进入 tick",
+      "points": [{ "id": "first", "function": "tick" }],
+      "timeoutMs": 3000,
+      "capture": ["ticks"],
+      "assert": [{ "expr": "ticks", "op": "==", "value": 0 }]
+    },
+    {
+      "name": "计数达到 3",
+      "points": [
+        { "id": "count", "function": "tick", "condition": "ticks >= 3" },
+        { "id": "fault", "function": "HardFault_Handler" }
+      ],
+      "expect": "count",
+      "timeoutMs": 3000,
+      "assert": [{ "expr": "ticks", "op": ">=", "value": 3 }]
+    }
+  ]
+}

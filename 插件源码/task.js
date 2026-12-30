@@ -19,7 +19,7 @@ function createTask(report,tokenSource){
     if(stop)return;
     stop=true;
     tokenSource?.cancel();
-    ctrl.abort(Object.assign(Error('用户已停止任务'),{code:'STC_STOP'}));
+    ctrl.abort(Object.assign(Error('用户已停止任务'),{code:'MCU_STOP'}));
     report(last,percent,true,protectedWrite);
   };
   step.protect=()=>{check();protectedWrite=true;};

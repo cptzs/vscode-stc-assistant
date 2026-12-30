@@ -1,8 +1,6 @@
-﻿// Serial transport for Windows.
+// Serial transport for Windows.
 //
-// This is the original UartChannel implementation, kept verbatim apart from
-// string types: the Win32 DCB settings are the ones the ISP monitor actually
-// needs, and changing them is a good way to break the handshake.
+// Read back the line format after every driver configuration change.
 
 #include "newisp/serial_channel.h"
 #include "newisp/text.h"
@@ -12,10 +10,46 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <cstdio>
+#include <cstdlib>
 
 namespace stcisp {
 
     namespace {
+        bool clearQueues(HANDLE h) {
+            COMSTAT stat{}; DWORD errors=0;
+            const bool ok=ClearCommError(h,&errors,&stat)!=FALSE;
+            if(std::getenv("STC_ASSISTANT_EVENTS"))
+                std::fprintf(stderr,"STC_UART t=%llu purge_rx=%lu purge_tx=%lu errors=%lu queried=%u round=%u\n",
+                    newisp::NowMs(),stat.cbInQue,stat.cbOutQue,errors,unsigned(ok),newisp::uartRound);
+            return PurgeComm(h,PURGE_RXCLEAR|PURGE_TXCLEAR)!=FALSE;
+        }
+        void parityFailure(const char* stage,DWORD error) {
+            if(std::getenv("STC_ASSISTANT_EVENTS"))
+                std::fprintf(stderr,"STC_UART t=%llu parity_change stage=%s error=%lu round=%u\n",
+                    newisp::NowMs(),stage,(unsigned long)error,newisp::uartRound);
+        }
+
+        bool verifyLine(HANDLE h, uint32_t baud, bool even, const char* stage,
+                        bool requireRxCheck = false) {
+            DCB actual{}; actual.DCBlength = sizeof(actual);
+            if (!GetCommState(h, &actual)) {
+                parityFailure(stage, GetLastError());
+                return false;
+            }
+            const auto state = CheckLine(baud, even, actual.BaudRate, actual.ByteSize,
+                                         actual.StopBits, actual.Parity, actual.fParity != 0);
+            // Preserve the single reopen on drivers that clear fParity. On a
+            // fresh handle require the actual 8E1 framing, not a cached flag.
+            const bool ok = state == LineState::Verified ||
+                            (!requireRxCheck && state == LineState::FramedOnly);
+            if (std::getenv("STC_ASSISTANT_EVENTS"))
+                std::fprintf(stderr, "STC_UART t=%llu line_check stage=%s parity=%u fParity=%u baud=%lu expectedBaud=%u bits=%u stop=%u result=%s round=%u\n",
+                    newisp::NowMs(),stage,unsigned(actual.Parity),unsigned(actual.fParity),
+                    (unsigned long)actual.BaudRate,baud,unsigned(actual.ByteSize),unsigned(actual.StopBits),
+                    !ok ? "error" : state == LineState::FramedOnly ? "framing_only" : "ok",newisp::uartRound);
+            return ok;
+        }
 
         // COM port names and device paths are ASCII in practice; convert to
         // UTF-16 at the API boundary.
@@ -41,14 +75,16 @@ namespace stcisp {
         HANDLE h = CreateFileW(fullPath.c_str(),
             GENERIC_READ | GENERIC_WRITE,
             0, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-        if (h == INVALID_HANDLE_VALUE) return false;
+        if (h == INVALID_HANDLE_VALUE) { parityFailure("open", GetLastError()); return false; }
 
-        EscapeCommFunction(h, CLRDTR);
-        EscapeCommFunction(h, CLRRTS);
+        if(!newisp::AssistantSyncRequested()){
+            EscapeCommFunction(h, CLRDTR);
+            EscapeCommFunction(h, CLRRTS);
+        }
 
         DCB dcb = {};
         dcb.DCBlength = sizeof(DCB);
-        if (!GetCommState(h, &dcb)) { CloseHandle(h); return false; }
+        if (!GetCommState(h, &dcb)) { parityFailure("open-get",GetLastError()); CloseHandle(h); return false; }
 
         dcb.BaudRate = baudRate;
         dcb.ByteSize = 8;
@@ -61,8 +97,8 @@ namespace stcisp {
 
         // DTR_CONTROL_ENABLE is what makes EscapeCommFunction(SETDTR/CLRDTR)
         // take effect; the reset pulse silently does nothing otherwise.
-        dcb.fDtrControl = DTR_CONTROL_ENABLE;
-        dcb.fRtsControl = RTS_CONTROL_ENABLE;
+        dcb.fDtrControl = newisp::AssistantSyncRequested()?DTR_CONTROL_DISABLE:DTR_CONTROL_ENABLE;
+        dcb.fRtsControl = newisp::AssistantSyncRequested()?RTS_CONTROL_DISABLE:RTS_CONTROL_ENABLE;
 
         dcb.fDsrSensitivity = FALSE;
         dcb.fOutX = FALSE;
@@ -70,17 +106,13 @@ namespace stcisp {
         dcb.fAbortOnError = FALSE;
 
         if (!SetCommState(h, &dcb)) {
-            // A driver that will not accept parity at all should not make the
-            // port unusable: retry without it, and remember what actually
-            // stuck. The older STC families run at 8N1 anyway, and reporting a
-            // parity the port does not have would make the caller's
-            // parity check give the wrong answer.
-            if (!evenParity) { CloseHandle(h); return false; }
-
-            dcb.Parity = NOPARITY;
-            dcb.fParity = FALSE;
-            if (!SetCommState(h, &dcb)) { CloseHandle(h); return false; }
-            evenParity = false;
+            parityFailure("open-set", GetLastError());
+            CloseHandle(h);
+            return false;
+        }
+        if (!verifyLine(h, baudRate, evenParity, "open-verify")) {
+            CloseHandle(h);
+            return false;
         }
 
         // Polled reads: return whatever has arrived, immediately.
@@ -90,9 +122,8 @@ namespace stcisp {
         timeouts.ReadTotalTimeoutConstant = 0;
         timeouts.WriteTotalTimeoutMultiplier = 0;
         timeouts.WriteTotalTimeoutConstant = 2000;
-        SetCommTimeouts(h, &timeouts);
-
-        PurgeComm(h, PURGE_RXCLEAR | PURGE_TXCLEAR);
+        if (!SetCommTimeouts(h,&timeouts)) { parityFailure("timeouts",GetLastError()); CloseHandle(h); return false; }
+        if (!clearQueues(h)) { parityFailure("open-purge",GetLastError()); CloseHandle(h); return false; }
 
         m_impl->handle = h;
         m_failedRead = false;
@@ -125,7 +156,10 @@ namespace stcisp {
         HANDLE h = m_impl->handle;
         DCB dcb = {};
         dcb.DCBlength = sizeof(DCB);
-        if (!GetCommState(h, &dcb)) return false;
+        if (!GetCommState(h, &dcb)) {
+            parityFailure("get", GetLastError());
+            return false;
+        }
 
         dcb.BaudRate = baudRate;
         dcb.ByteSize = 8;
@@ -133,11 +167,12 @@ namespace stcisp {
         dcb.fParity = m_evenParity ? TRUE : FALSE;
         dcb.StopBits = ONESTOPBIT;
         dcb.fBinary = TRUE;
-        dcb.fDtrControl = DTR_CONTROL_ENABLE;
-        dcb.fRtsControl = RTS_CONTROL_ENABLE;
+        dcb.fDtrControl = newisp::AssistantSyncRequested()?DTR_CONTROL_DISABLE:DTR_CONTROL_ENABLE;
+        dcb.fRtsControl = newisp::AssistantSyncRequested()?RTS_CONTROL_DISABLE:RTS_CONTROL_ENABLE;
 
-        if (!SetCommState(h, &dcb)) return false;
-        PurgeComm(h, PURGE_RXCLEAR | PURGE_TXCLEAR);
+        if (!SetCommState(h, &dcb)) { parityFailure("baud-set",GetLastError()); return false; }
+        if (!verifyLine(h,baudRate,m_evenParity,"baud-verify")) return false;
+        if (!clearQueues(h)) { parityFailure("baud-purge",GetLastError()); return false; }
         m_currentBaud = baudRate;
         return true;
     }
@@ -150,32 +185,19 @@ namespace stcisp {
         HANDLE h = m_impl->handle;
         DCB dcb = {};
         dcb.DCBlength = sizeof(DCB);
-        if (!GetCommState(h, &dcb)) return false;
+        if (!GetCommState(h, &dcb)) { parityFailure("parity-get",GetLastError()); return false; }
 
         dcb.Parity = evenParity ? EVENPARITY : NOPARITY;
         dcb.fParity = evenParity ? TRUE : FALSE;
         dcb.ByteSize = 8;
         dcb.StopBits = ONESTOPBIT;
         dcb.fBinary = TRUE;
-        dcb.fDtrControl = DTR_CONTROL_ENABLE;
-        dcb.fRtsControl = RTS_CONTROL_ENABLE;
+        dcb.fDtrControl = newisp::AssistantSyncRequested()?DTR_CONTROL_DISABLE:DTR_CONTROL_ENABLE;
+        dcb.fRtsControl = newisp::AssistantSyncRequested()?RTS_CONTROL_DISABLE:RTS_CONTROL_ENABLE;
 
-        if (!SetCommState(h, &dcb)) {
-            // Some USB-serial bridge drivers refuse a parity change once the
-            // port is open. Retry without it so the speed and framing at least
-            // stay correct, and report the truth rather than claiming success:
-            // the caller tests EvenParity() before deciding whether the line is
-            // already configured for the detected family.
-            dcb.Parity = NOPARITY;
-            dcb.fParity = FALSE;
-            if (!SetCommState(h, &dcb)) return false;
-
-            PurgeComm(h, PURGE_RXCLEAR | PURGE_TXCLEAR);
-            m_evenParity = false;
-            return false;
-        }
-
-        PurgeComm(h, PURGE_RXCLEAR | PURGE_TXCLEAR);
+        if (!SetCommState(h, &dcb)) { parityFailure("parity-set",GetLastError()); return false; }
+        if (!verifyLine(h,m_currentBaud,evenParity,"parity-verify",true)) return false;
+        if(!clearQueues(h)) { parityFailure("purge",GetLastError()); return false; }
         m_evenParity = evenParity;
         return true;
     }
@@ -201,8 +223,7 @@ namespace stcisp {
         BOOL ok = WriteFile(m_impl->handle,
             data.data(), (DWORD)data.size(), &written, nullptr);
         if (ok && written == data.size()) {
-            FlushFileBuffers(m_impl->handle);
-            return true;
+            return FlushFileBuffers(m_impl->handle)!=FALSE;
         }
         return false;
     }
@@ -213,6 +234,7 @@ namespace stcisp {
         if (!IsOpen()) return {};
         DWORD read = 0;
         if (!ReadFile(m_impl->handle, buffer.data(), (DWORD)maxBytes, &read, nullptr)) {
+            parityFailure("read",GetLastError());
             m_failedRead=true; return {};
         }
         buffer.resize(read);
@@ -222,7 +244,7 @@ namespace stcisp {
     void SerialChannel::Flush()
     {
         if (IsOpen()) {
-            PurgeComm(m_impl->handle, PURGE_RXCLEAR | PURGE_TXCLEAR);
+            if(!clearQueues(m_impl->handle))m_failedRead=true;
         }
     }
 

@@ -82,6 +82,8 @@ const Profile* selectTarget(const wchar_t* name){
 }
 class Link {
  HANDLE h;
+ bool traceClock=false;
+ const char* phase="connect";
  void transfer(bool output,BYTE* data) {
     File event{CreateEventW(nullptr,TRUE,FALSE,nullptr)};
     require(event.h!=nullptr,"event");
@@ -106,9 +108,13 @@ class Link {
     unsigned sum=0;
     for(int i=1;i<64;++i)sum+=packet[i];
     packet[64]=static_cast<BYTE>(0u-sum);
+    if(traceClock)fprintf(stderr,"%llu %s op=%02X addr=%06X len=%u val=%02X\n",
+        GetTickCount64(),phase,op,addr,len,value);
     transfer(true,packet);
     BYTE reply[65]{};
     transfer(false,reply);
+    if(traceClock)fprintf(stderr,"  status=%02X size=%u first=%02X\n",
+        reply[2],reply[3],reply[3]&&addr!=0x7efde0?reply[4]:0);
     sum=0;for(auto x:reply)sum+=x;
     require(reply[0]==0 && reply[1]==0xa5 && !(sum&255) && reply[3]<=60,"bad-report");
     require(reply[2]==0,"command-rejected");
@@ -118,7 +124,8 @@ class Link {
  BYTE status(){return tx(0x83,1)[0];}
  BYTE sfr(BYTE address){return tx(0x8b,1,address,1)[0];}
  void set(BYTE addr,BYTE v){
-    require(addr==0xba || addr==0xea || addr==0xf5,"sfr");
+    require(addr==0xba || addr==0xea || addr==0xf5 ||
+            (model&&model->id==0xf7e3&&(addr==0x9f||addr==0xa6||addr==0x9d)),"sfr");
     tx(0x91,0,addr,1,v);
     require(sfr(addr)==v,"sfr-readback");
  }
@@ -187,8 +194,16 @@ private:
  Bytes chip;
  BYTE partition=0;
  void bounds(BYTE value){
-    require(value!=0 && value<=model->capacity/model->partitionUnit,"bad-limit");
-    limit=static_cast<unsigned>(value)*model->partitionUnit;
+    // Preserve the raw CHIPID26 for identity checks. G counts EEPROM units
+    // minus one, F counts program units. Validate before unsigned subtraction.
+    if(model->low){
+        const unsigned reserved=(static_cast<unsigned>(value)+1u)*model->partitionUnit;
+        require(reserved<model->capacity,"bad-limit");
+        limit=model->capacity-reserved;
+    }else{
+        require(value!=0 && value<=model->capacity/model->partitionUnit,"bad-limit");
+        limit=static_cast<unsigned>(value)*model->partitionUnit;
+    }
     require(limit%sector==0,"bad-limit");
     begin=model->low?0x1000000-limit:code;
     // On G the compiler reserves FFFFF0..FFFFFF. Never erase that entire page.
@@ -258,6 +273,162 @@ private:
     if(model->id==0xf874&&band==2&&irTrim==0x80&&tbl[6]==0x81)return 52;
     return 0;
  }
+ // G12 manual 11.4.4 and 11.5.4. Never substitute the last ISP setting,
+ // the old IAP_TPS or the SWD speed for the frequency at the reset vector.
+ struct Clock {
+    BYTE source,div,band,fine,trim,vr,tps;
+    bool operator==(const Clock& b)const{
+        return source==b.source&&div==b.div&&band==b.band&&fine==b.fine&&
+               trim==b.trim&&vr==b.vr&&tps==b.tps;
+    }
+ };
+ Clock originalClock{};
+ Bytes calibration;
+ BYTE temporaryMHz=0;
+ bool tested=false,slowLink=false;
+ Clock snapshot(){
+    const auto src=tx(0x89,2,0x7efe00,2);
+    return {src[0],src[1],sfr(0x9d),sfr(0x9e),sfr(0x9f),sfr(0xa6),sfr(0xf5)};
+ }
+ Bytes factory(){
+    if((ircBand&3)==3){
+        // Same-band 35 MHz trim and its 36.864 MHz neighbour, plus VRTRIM.
+        auto t=tx(0x89,2,0x7efdf0,2);
+        t.push_back(tx(0x89,1,0x7efdf8,1)[0]);
+        return t;
+    }
+    auto t=tx(0x89,3,0x7efdeb,3); // 22.1184, 24, 27 MHz
+    const auto vr=tx(0x89,2,0x7efdf6,2); // 10 / 27 MHz band voltage calibration
+    t.push_back(vr[1]);t.push_back(vr[0]);
+    return t;
+ }
+ void candidate(){
+    if(model->id!=0xf7e3||waitCycles||clkSel!=0||clkDiv>1||
+       ((ircBand&0x3f)!=1&&(ircBand&0x3f)!=3)||!irTrim||irTrim==255)return;
+    const auto s=snapshot();
+    const auto t=factory();
+    if(!(snapshot()==s)||s.source!=clkSel||s.div!=clkDiv||s.band!=ircBand||
+       s.trim!=irTrim||s.fine!=0||t!=factory()||!t[0]||t[0]>=t[1]||
+       !s.vr||s.vr==255)return;
+    if((s.band&3)==3){
+        // Dynamic ISP calibration does not have to equal CHIPID16. Never
+        // assign TPS by proximity. Move down to the exact factory code.
+        if(t[1]==255||s.vr!=t[2]||s.trim<=t[0]||s.trim>=t[1])return;
+        temporaryMHz=35;
+    }else{
+        if(t[1]>=t[2]||t[2]==255||!t[3]||t[3]==255||s.vr!=t[4]||t[1]>=s.trim)return;
+        temporaryMHz=24;
+    }
+    originalClock=s;calibration=t;
+ }
+ void validateTarget(){
+    halted();require(pc()==code,"reset-pc");
+    require(identity()==chip&&part()==partition,"target-changed");
+    require(factory()==calibration,"calibration-changed");
+ }
+ void tune(const Clock& s){
+    const Clock now=snapshot();
+    if(temporaryMHz==35){
+        require(now.source==s.source&&now.div==s.div&&now.fine==0&&now.band==s.band&&
+                now.vr==s.vr&&now.vr==calibration[2]&&
+                (now.trim==originalClock.trim||now.trim==calibration[0]),"clock-changed");
+        if(now.trim!=s.trim)set(0x9f,s.trim);
+        if(now.tps!=s.tps)set(0xf5,s.tps);
+        require(snapshot()==s,"clock-readback");
+        return;
+    }
+    require(now.source==s.source&&now.div==s.div&&now.fine==s.fine&&
+            (now.band&0xfc)==(s.band&0xfc)&&((now.band&3)==1||(now.band&3)==2),"clock-changed");
+    // Keep CLKDIV untouched. Selecting /4 made SWD return all ones on G12.
+    // Change both trims only in the lower band. Restore in the reverse order,
+    // so the original larger IRTRIM can never be applied to the higher band.
+    const bool down=(s.band&3)==1;
+    if(down&&now.band!=s.band)set(0x9d,s.band);
+    if(now.trim!=s.trim||now.vr!=s.vr){
+        require(sfr(0x9d)==originalClock.band,"clock-changed");
+        if(down&&now.vr!=s.vr)set(0xa6,s.vr);
+        if(now.trim!=s.trim)set(0x9f,s.trim);
+        if(!down&&now.vr!=s.vr)set(0xa6,s.vr);
+    }
+    if(!down&&now.band!=s.band){
+        require(sfr(0x9f)==s.trim&&sfr(0xa6)==s.vr,"clock-changed");
+        set(0x9d,s.band);
+    }
+    if(now.tps!=s.tps)set(0xf5,s.tps);
+    require(snapshot()==s,"clock-readback");
+ }
+ bool revertClock()noexcept{
+    for(int n=0;n<2;++n){
+        try{
+            halted();require(pc()==code&&identity()==chip,"target-changed");
+            tune(originalClock);
+            return true;
+        }catch(const std::exception& e){
+            if(traceClock)fprintf(stderr,"recovery %d failed: %s\n",n+1,e.what());
+        }catch(...){}
+    }
+    return false;
+ }
+ Clock writeClock()const{
+    Clock temp=originalClock;
+    if(temporaryMHz==35)temp.trim=calibration[0];
+    else{
+        temp.band=static_cast<BYTE>((temp.band&0xfc)|2);
+        temp.trim=calibration[1];temp.vr=calibration[3];
+    }
+    temp.tps=temporaryMHz;
+    return temp;
+ }
+ template<class Operation> void temporaryClock(Operation work){
+    require(!calibration.empty()&&model->id==0xf7e3,"unknown-timing");
+    require(slowLink,"clock-speed");
+    halted();require(pc()==code,"reset-pc");
+    const BYTE ck=sfr(0xea),sw=sfr(0xba);
+    require(ck<=7,"unsupported-ckcon");
+    bool touched=false;
+    try{
+        if(!ck)set(0xea,1);
+        if(!(sw&128))set(0xba,static_cast<BYTE>(sw|128));
+        validateTarget();
+        require(snapshot()==originalClock,"clock-changed");
+        const Clock temp=writeClock();
+        touched=true;
+        phase="switch";tune(temp);
+        validateTarget();
+        require(snapshot()==temp,"clock-readback");
+        phase="verify";work();
+        phase="restore";tune(originalClock);
+        touched=false;
+        validateTarget();
+        require(snapshot()==originalClock,"register-restore-failed");
+        if(!(sw&128))set(0xba,sw);
+        if(!ck)set(0xea,ck);
+        require(sfr(0xea)==ck&&sfr(0xba)==sw,"register-restore-failed");
+    }catch(...){
+        if(traceClock){
+            try{throw;}catch(const std::exception& e){fprintf(stderr,"failure %s: %s\n",phase,e.what());}
+            catch(...){fprintf(stderr,"failure %s\n",phase);}
+        }
+        phase="cleanup";
+        const bool restored=!touched||revertClock();
+        const bool x=(sw&128)||restore(0xba,sw);
+        const bool c=ck||restore(0xea,ck);
+        if(traceClock)fprintf(stderr,"verified clock=%d xfr=%d ckcon=%d\n",restored,x,c);
+        require(restored&&x&&c,"register-restore-failed");throw;
+    }
+ }
+ void checkClock(const std::vector<std::string>& args){
+    require(args.size()==3&&args[0]=="clock"&&args[1]==encode(chip)&&number(args[2])==limit,"target-changed");
+    temporaryClock([]{});
+    tested=true;
+    const auto& s=originalClock;
+    const auto temp=writeClock();
+    printf("{\"event\":\"clock-checked\",\"uid\":\"%s\",\"limit\":%u,\"original\":{\"clkSel\":%u,\"clkDiv\":%u,"
+           "\"ircBand\":%u,\"fine\":%u,\"irTrim\":%u,\"vrTrim\":%u,\"iapTps\":%u},"
+           "\"temporary\":{\"ircBand\":%u,\"irTrim\":%u,\"vrTrim\":%u,\"iapTps\":%u},"
+           "\"restored\":true,\"flashWritten\":false}\n",encode(chip).c_str(),limit,s.source,s.div,s.band,s.fine,s.trim,
+           s.vr,s.tps,temp.band,temp.trim,temp.vr,temp.tps);
+ }
  void connect(BYTE selector,int khz){
     const auto ack=tx(0x80,-1,0,1,selector);
     require(ack.size()>=6 && ack[3]==6 && ack[4]==0x55 && ack[5]==0x45,"handshake");
@@ -273,6 +444,7 @@ private:
         require(high==part(),"bad-limit");
         bounds(high);
         waitCycles=timing();
+        candidate();
         if(!(sw&128))set(0xba,sw);
         if(!clock)set(0xea,clock);
     }catch(...){
@@ -282,9 +454,11 @@ private:
     }
     printf("{\"event\":\"ready\",\"id\":\"%04X\",\"uid\":\"%s\",\"khz\":%d,\"limit\":%u,\"timing\":%u,"
            "\"begin\":%u,\"end\":%u,\"partition\":%u,\"edata\":%u,"
-           "\"clkSel\":%u,\"clkDiv\":%u,\"ircBand\":%u,\"irTrim\":%u,\"rstCfg\":%u}\n",
+           "\"clkSel\":%u,\"clkDiv\":%u,\"ircBand\":%u,\"irTrim\":%u,\"rstCfg\":%u,\"temporary24\":%s,"
+           "\"temporaryMHz\":%u,\"temporaryTrim\":%u}\n",
            model->id,encode(chip).c_str(),khz,limit,waitCycles,begin,end,partition,model->edata,
-           clkSel,clkDiv,ircBand,irTrim,rstCfg);
+           clkSel,clkDiv,ircBand,irTrim,rstCfg,temporaryMHz==24?"true":"false",
+           temporaryMHz,temporaryMHz?writeClock().trim:0);
  }
  Bytes readSector(unsigned offset){
     range(offset);
@@ -297,7 +471,15 @@ private:
     return b;
  }
  void program(unsigned offset,const Bytes& before,const Bytes& after){
-    range(offset);require(waitCycles!=0,"unknown-timing");
+    range(offset);
+    if(!waitCycles){
+        require(tested,"unknown-timing");
+        temporaryClock([&]{
+            require(readSector(offset)==before,"changed-before-erase");
+            writeSector(offset,after);
+        });
+        return;
+    }
     halted();require(pc()==code,"reset-pc");
     const BYTE clock=sfr(0xea),original=sfr(0xf5),sw=sfr(0xba);
     require(clock<=7,"unsupported-ckcon");
@@ -309,6 +491,17 @@ private:
         if(!(sw&128))set(0xba,sw);
         require(readSector(offset)==before,"changed-before-erase");
         set(0xf5,waitCycles);
+        writeSector(offset,after);
+        set(0xf5,original);
+        if(!clock)set(0xea,clock);
+    }catch(...){
+        const bool x=(sw&128)||restore(0xba,sw);
+        const bool t=restore(0xf5,original);
+        const bool c=clock||restore(0xea,clock);
+        require(c&&t&&x,"register-restore-failed");throw;
+    }
+ }
+ void writeSector(unsigned offset,const Bytes& after){
         tx(0x93,0,offset);
         Sleep(80); // The Link1D acknowledges before the array settles.
         require(readSector(offset)==Bytes(sector,0xff),"not-blank");
@@ -324,14 +517,6 @@ private:
             n+=len;
         }
         require(readSector(offset)==after,"verify-failed");
-        set(0xf5,original);
-        if(!clock)set(0xea,clock);
-    }catch(...){
-        const bool x=(sw&128)||restore(0xba,sw);
-        const bool t=restore(0xf5,original);
-        const bool c=clock||restore(0xea,clock);
-        require(c&&t&&x,"register-restore-failed");throw;
-    }
  }
 
  void report(){
@@ -391,8 +576,10 @@ private:
     }else throw std::runtime_error("bad-command");
  }
 public:
- void session(int khz,BYTE selector,bool prog,const Profile& profile){
+ void session(int khz,BYTE selector,bool prog,const Profile& profile,bool clockOnly){
     model=&profile;
+    slowLink=khz==100;traceClock=clockOnly;
+    require(!clockOnly||slowLink,"clock-speed");
     try{
         connect(selector,khz);
         for(std::string line;std::getline(std::cin,line);){
@@ -401,9 +588,12 @@ public:
             std::vector<std::string> args;
             for(std::string s;row>>s;)args.push_back(s);
             require(!args.empty(),"empty");
+            if(clockOnly){checkClock(args);break;}
             if(args.size()==1&&args[0]=="end")break;
+            if(prog&&args[0]=="clock"){checkClock(args);continue;}
             execute(args,prog);
         }
+        require(!clockOnly||tested,"missing-clock-check");
         if(armed&&status()&1)tx(0x86,0);
         clear();
     }catch(...){
@@ -423,10 +613,12 @@ int wmain(int argc,wchar_t**argv){
         const Profile* selected=argc==4?selectTarget(argv[3]):nullptr;
         bool prog=selected&&!wcscmp(argv[1],L"--program");
         bool debug=selected&&!wcscmp(argv[1],L"--debug");
-        require(list || prog || debug || (argc==3&&!wcscmp(argv[1],L"--identify")),"usage");
+        bool clockOnly=selected&&selected->id==0xf7e3&&!wcscmp(argv[1],L"--clock-check");
+        require(list || prog || debug || clockOnly || (argc==3&&!wcscmp(argv[1],L"--identify")),"usage");
         int index=list?1:!wcscmp(argv[2],L"1000")?0:!wcscmp(argv[2],L"600")?1:
             !wcscmp(argv[2],L"300")?2:!wcscmp(argv[2],L"100")?3:-1;
         require(index>=0,"speed");
+        require(!selected || selected->id!=0xf7e3,"g12-swd-suspended");
         auto path=findLink();
         File lease{list?nullptr:CreateMutexW(nullptr,TRUE,L"Local\\STCAssistantLink1D")};
         require(list || (lease.h!=nullptr && GetLastError()!=ERROR_ALREADY_EXISTS),"link-busy");
@@ -438,7 +630,7 @@ int wmain(int argc,wchar_t**argv){
             SetConsoleCtrlHandler(nullptr,TRUE);
             constexpr int speeds[]={1000,600,300,100};
             Link tool(file.h);
-            if(prog||debug)tool.session(speeds[index],static_cast<BYTE>(index),prog,*selected);
+            if(prog||debug||clockOnly)tool.session(speeds[index],static_cast<BYTE>(index),prog,*selected,clockOnly);
             else tool.identify(speeds[index],static_cast<BYTE>(index));
         }
         return 0;

@@ -1,0 +1,4 @@
+Arm CMSIS-View Event Recorder (Apache-2.0, see LICENSE)
+https://github.com/ARM-software/CMSIS-View/tree/b2a2913b7585909ede2591ec7115213095af79a3/EventRecorder
+Source/EventRecorder.c, Include/EventRecorder.h and Config/EventRecorderConf.h are unmodified.
+RTE_Components.h, enable.cmake and trace-start.c are integration files from this project.

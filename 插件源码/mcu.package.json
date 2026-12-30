@@ -1,0 +1,254 @@
+{
+  "name": "mcu-assistant",
+  "displayName": "MCU Assistant for VS Code",
+  "description": "单片机开发助手 · 统一工作台、开发环境管理中心、项目树、串口助手与任务进度",
+  "version": "3.1.1",
+  "icon": "icon.png",
+  "publisher": "lidranger",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/cptzs/vscode-stc-assistant.git"
+  },
+  "homepage": "https://github.com/cptzs/vscode-stc-assistant#readme",
+  "keywords": [
+    "MCU",
+    "单片机",
+    "串口助手",
+    "Embedded"
+  ],
+  "engines": {
+    "vscode": "^1.106.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./mcu-extension.js",
+  "extensionKind": [
+    "workspace"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    },
+    "virtualWorkspaces": {
+      "supported": false
+    }
+  },
+  "contributes": {
+    "configuration": {
+      "title":"单片机开发助手",
+      "properties":{
+        "mcuAssistant.sharedDebug":{"type":"boolean","default":false,"scope":"window","description":"使用可移交调试器启动 F5。调试时可将暂停现场交给 CLI，也可从 CLI 接管。"}
+      }
+    },
+    "debuggers":[{"type":"mcu-shared","label":"MCU 共享调试","languages":["c","stc-c"]}],
+    "breakpoints":[{"language":"c"},{"language":"stc-c"}],
+    "commands": [
+      {"command":"mcuAssistant.debugShared","title":"单片机开发助手：启动可移交调试","icon":"$(debug-start)"},
+      {"command":"mcuAssistant.debugReceive","title":"单片机开发助手：接收 CLI 调试","icon":"$(sign-in)"},
+      {"command":"mcuAssistant.debugOffer","title":"单片机开发助手：移交调试给 CLI","icon":"$(arrow-swap)"},
+      {"command":"mcuAssistant.debugRevoke","title":"单片机开发助手：撤销调试移交","icon":"$(discard)"},
+      {"command":"mcuAssistant.debugPoints","title":"单片机开发助手：共享监视与断点","icon":"$(eye)"},
+      { "command": "mcuAssistant.openProject", "title": "单片机开发助手：打开已有助手工程", "icon": "$(folder-opened)" },
+      { "command": "mcuAssistant.cli", "title": "单片机开发助手：复制 CLI 命令" },
+      {
+        "command": "mcuAssistant.build",
+        "title": "单片机开发助手：编译工程",
+        "icon": "$(tools)"
+      },
+      {
+        "command": "mcuAssistant.check",
+        "title": "单片机开发助手：检查语法和存储占用"
+      },
+      {
+        "command": "mcuAssistant.newProject",
+        "title": "单片机开发助手：新建工程",
+        "icon": "$(new-folder)"
+      },
+      {
+        "command": "mcuAssistant.manage",
+        "title": "单片机开发助手：工程管理",
+        "icon": "$(settings-gear)"
+      },
+      {
+        "command": "mcuAssistant.import",
+        "title": "单片机开发助手：导入工程",
+        "icon": "$(folder-opened)"
+      },
+      {
+        "command": "mcuAssistant.flash",
+        "title": "单片机开发助手：编译并下载",
+        "icon": "$(cloud-download)"
+      },
+      {
+        "command": "mcuAssistant.log",
+        "title": "单片机开发助手：显示消息",
+        "icon": "$(comment-discussion)"
+      },
+      {
+        "command": "mcuAssistant.debug",
+        "title": "单片机开发助手：启动源码调试",
+        "icon": "$(debug-alt)"
+      },
+      {
+        "command": "mcuAssistant.toggleLabels",
+        "title": "单片机开发助手：切换图标文字",
+        "icon": "$(symbol-text)"
+      },
+      {
+        "command": "mcuAssistant.operations",
+          "title": "单片机开发助手：查看后台任务与调试会话"
+        },
+        {
+          "command": "mcuAssistant.stop",
+        "title": "单片机开发助手：停止任务",
+        "icon": "$(debug-stop)",
+        "enablement": "mcuAssistant.canStop"
+      },
+      {
+        "command": "mcuAssistant.clearMessages",
+        "title": "单片机开发助手：清空已结束的消息",
+        "icon": "$(clear-all)"
+      },
+      {
+        "command": "mcuAssistant.rawLog",
+        "title": "单片机开发助手：查看原始输出",
+        "icon": "$(output)"
+      },
+      {
+        "command": "mcuAssistant.serialMonitor",
+        "title": "单片机开发助手：串口助手"
+      },
+      {
+        "command": "mcuAssistant.downloadMode",
+        "title": "单片机开发助手：下载与调试设置"
+      },
+      {
+        "command": "mcuAssistant.components",
+        "title": "单片机开发助手：开发环境管理中心",
+        "icon": "$(extensions)"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "mcuAssistant.build",
+        "key": "f7",
+        "when": "mcuAssistant.active && editorTextFocus"
+      },
+      {
+        "command": "mcuAssistant.flash",
+        "key": "ctrl+f7",
+        "when": "mcuAssistant.active && editorTextFocus"
+      },
+      {
+        "command": "mcuAssistant.debug",
+        "key": "f5",
+        "when": "mcuAssistant.canDebug && editorTextFocus && !inDebugMode"
+      },
+      {
+        "command": "mcuAssistant.stop",
+        "key": "shift+f5",
+        "when": "mcuAssistant.canStop && !inDebugMode"
+      }
+    ],
+    "menus": {
+      "explorer/context": [
+        { "command": "mcuAssistant.openProject", "when": "resourceScheme == file && (resourceFilename == stc.json || resourceFilename == mcu.json)", "group": "navigation@1" }
+      ],
+      "debug/toolBar":[
+        {"command":"mcuAssistant.debugOffer","when":"debugType == mcu-shared && debugState == stopped","group":"navigation@91"},
+        {"command":"mcuAssistant.debugPoints","when":"debugType == mcu-shared && debugState == stopped","group":"navigation@92"}
+      ],
+      "view/title": [
+        {"command":"mcuAssistant.debugShared","when":"view == mcuAssistant.toolbar && !inDebugMode","group":"shared@1"},
+        {"command":"mcuAssistant.debugReceive","when":"view == mcuAssistant.toolbar && !inDebugMode","group":"shared@2"},
+        {"command":"mcuAssistant.debugRevoke","when":"view == mcuAssistant.toolbar && debugType == mcu-shared","group":"shared@3"},
+        {
+          "command": "mcuAssistant.components",
+          "when": "view == mcuAssistant.toolbar",
+          "group": "navigation@0"
+        },
+        {
+          "command": "mcuAssistant.toggleLabels",
+          "when": "view == mcuAssistant.toolbar",
+          "group": "navigation@1"
+        },
+        {
+          "command": "mcuAssistant.log",
+          "when": "view == mcuAssistant.toolbar",
+          "group": "extra@5"
+        },
+        {
+          "command": "mcuAssistant.clearMessages",
+          "when": "view == mcuAssistant.messages",
+          "group": "navigation@1"
+        },
+        {
+          "command": "mcuAssistant.rawLog",
+          "when": "view == mcuAssistant.messages",
+          "group": "output@1"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "mcuAssistant.manage",
+          "when": "view == mcuAssistant.files && isWorkspaceTrusted && viewItem == mcuProject",
+          "group": "0_project@1"
+        }
+      ]
+    },
+    "views": {
+      "mcuAssistant": [
+        {
+          "id": "mcuAssistant.toolbar",
+          "name": "工具栏",
+          "type": "webview",
+          "initialSize": 4
+        },
+        {
+          "id": "mcuAssistant.files",
+          "name": "项目文件",
+          "initialSize": 7
+        }
+      ],
+      "mcuMessages": [
+        {
+          "id": "mcuAssistant.messages",
+          "name": "MCU 概览",
+          "type": "webview",
+          "icon": "stc-messages.svg"
+        }
+      ]
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "mcuAssistant",
+          "title": "单片机开发助手",
+          "icon": "stc-board.svg"
+        }
+      ],
+      "secondarySidebar": [
+        {
+          "id": "mcuMessages",
+          "title": "MCU 概览",
+          "icon": "stc-messages.svg"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "mcuAssistant.files",
+        "contents": "请打开工程或选择所需的开发组件。\n[开发环境管理中心](command:mcuAssistant.components)",
+        "when": "!mcuAssistant.hasProject"
+      }
+    ]
+  },
+  "bugs": {
+    "url": "https://github.com/cptzs/vscode-stc-assistant/issues"
+  }
+}

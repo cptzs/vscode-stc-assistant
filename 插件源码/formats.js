@@ -1,6 +1,7 @@
 'use strict';
 const fs=require('node:fs/promises'),path=require('node:path');
 const p=require('./project'),templates=require('./templates');
+const compat=require('./stc-compat');
 const json=x=>JSON.stringify(x,null,2)+'\n';
 const must=(test,msg)=>{if(!test)throw Error(msg);};
 const targetOf=s=>Object.keys(p.devices).find(n=>String(s).toUpperCase().includes(n));
@@ -116,19 +117,23 @@ async function fromCube(entry,target){
   if(notes.length)files['导入提示.txt']=notes.join('\n')+'\n请从原工程取得对应源码后再编译。';
   return {files,notes};
 }
-async function create(dir,target,layout){
-  if(layout==='modular'||layout==='classroom')return templates.create(dir,target);
+function prepare(target,layout){
+  if(layout==='modular'||layout==='classroom')return {files:templates.example(target),folders:['src','drivers','include']};
   if(layout==='ide'){
     const b={kind:'stc251-project',v:3,name:target+'_Lab',target,eepromSize:1024,stringEncoding:'gb2312',libs:[],
-      files:[{path:'main.c',content:templates.main(target)}]};
+      files:[{path:'main.c',content:templates.main(target)},{path:compat.file,content:compat.header}]};
     const files=fromWeb(b);
     files[b.name+'.stcproj.json']=json(b);
-    return saveAs(dir,files);
+    return {files};
   }
   must(layout==='aicube','工程架构无效。');
   const files={'stc.json':json({target,layout:'aicube',sources:['Sources/**/*.c'],includePaths:['Sources/inc'],exclude:[],libraries:[]}),
-    'Sources/main.c':templates.main(target)};
-  await saveAs(dir,files);
-  for(const name of ['inc','lib'])await fs.mkdir(path.join(dir,'Sources',name));
+    'Sources/main.c':templates.main(target),[compat.file]:compat.header};
+  return {files,folders:['Sources/inc','Sources/lib']};
 }
-module.exports={fromCube,cubeInfo,fromWeb,saveAs,read,create,validName};
+async function create(dir,target,layout){
+  const {files,folders=[]}=prepare(target,layout);
+  await saveAs(dir,files);
+  for(const name of folders)await fs.mkdir(path.join(dir,name),{recursive:true});
+}
+module.exports={prepare,fromCube,cubeInfo,fromWeb,saveAs,read,create,validName};

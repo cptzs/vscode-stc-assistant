@@ -322,6 +322,7 @@ namespace stc {
         bool ProgramOptions(stcisp::IChannel& uart, std::vector<uint8_t>& rxBuf,
             const LogFn& log) override
         {
+            if (!newisp::AssistantInterface(m_status.magic,true,assistantInterface))return false;
             // Refuse to program an option block whose frequency has no known
             // trim triple: writing a guessed or placeholder trim could leave
             // the IRC untrimmed and the part unable to start. Instead of

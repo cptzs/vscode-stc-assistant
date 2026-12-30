@@ -1,4 +1,4 @@
-function basic(a) {
+function basic(a,isr) {
   const targets=['STC8A8K64D4','STC32F12K54','STC32G12K128','STC32G144K246'];
   const k=targets.indexOf(a.target),adc=a.tab==='adc',irq=a.irq;
   const check=(b,s)=>{if(!b)throw new Error(s)};
@@ -94,7 +94,7 @@ function basic(a) {
     if(again)emit('void ADC_RequestStop(void)','adcStop = 1;  // 完成本轮后停止');
     emit('uint8_t ADC_Take(uint16_t *out)','uint8_t i, state;','if (!out || !adcReady) return 0;','EADC = 0;  // 复制整轮期间仅屏蔽本路中断',`for (i = 0; i < ${n}; ++i) out[i] = adcFrame[i];`,
       ...(again?['state = adcMiss ? 2 : 1;','adcMiss = 0;']:['state = 1;']),'adcReady = 0;','if (adcBusy) EADC = 1;','return state;');
-    code.push('void ADC_ISR(void) interrupt 5','{',
+    code.push(isr(a,'ADC_ISR',5),'{',
       '    if (!(ADC_CONTR & 0x20)) return;','    ADC_CONTR &= 0xDF;','    if (!adcBusy) return;',
       `    ${again&&n>1?'adcWork':'adcFrame'}[adcPos] = ${read};`);
     if(n>1)code.push('    ++adcPos;','    switch (adcPos)','    {',...list.slice(1).map((ch,i)=>`        case ${i+1}: ADC_CONTR = ${hex(192|ch)}; return;  // CH${ch}`),'    }');
@@ -160,7 +160,7 @@ function basic(a) {
       'spiTx = tx;','spiRx = rx;','spiLen = n;','spiPos = 0;','spiState = 1;','SPSTAT = 0xC0;',...select,`SPDAT = ${first};`,'IE2 |= 0x02;','return 1;');
     emit('uint8_t SPI_Status(void)','return spiState;  // 0 空闲，1 忙，2 完成，3 错误，4 取消');
     emit('void SPI_Abort(void)','IE2 &= 0xFD;','if (spiState != 1) return;',...reset,'spiState = 4;');
-    code.push('void SPI_ISR(void) interrupt 9','{',`    if (${ok})`,'    {','        IE2 &= 0xFD;',...reset.map(l=>'        '+l),'        spiState = 3;','        return;','    }',
+    code.push(isr(a,'SPI_ISR',9),'{',`    if (${ok})`,'    {','        IE2 &= 0xFD;',...reset.map(l=>'        '+l),'        spiState = 3;','        return;','    }',
       '    if (!(SPSTAT & 0x80)) return;','    spiIn = SPDAT;','    SPSTAT = 0xC0;','    if (spiState != 1) return;','    if (spiRx) spiRx[spiPos] = spiIn;',
       '    ++spiPos;','    if (spiPos < spiLen)','    {',`        SPDAT = spiTx ? spiTx[spiPos] : ${hex(fill)};`,'        return;','    }','    IE2 &= 0xFD;',...release.map(l=>'    '+l),'    spiState = 2;','}','');
   }

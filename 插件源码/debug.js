@@ -2,6 +2,7 @@
 // VS Code inline DAP. All wire operations are serialized, including the multi-breakpoint slow path.
 const v=require('vscode'),path=require('node:path');
 const swd=require('./swd'),flash=require('./flash'),project=require('./project');
+const {swdEvidence}=require('./layout');
 const maps=require('./source-map'),{Watch}=require('./watch');
 const {addr,base}=swd,type='stc-link1d';
 async function fresh(map){
@@ -226,44 +227,34 @@ class Adapter {
 }
 
 async function connect(dir,c,original,res,im,map,reserve,out,step){
+  const reason=flash.accessBlock(c.target,'swd');
+  if(reason)throw Error(reason);
   const check=async()=>{
     step.check?.();await fresh(map);
     if(JSON.stringify(await flash.read(dir,c.target))!==original||
        v.workspace.textDocuments.some(d=>d.isDirty&&project.key(d.fileName)===project.key(path.join(dir,flash.file))))
       throw Error('下载参数有更改，请保存后重试。');
   };
-  await check();
-  step('通过 Link1D 复位目标并核对已烧录程序');
-  let link=await swd.connect(c,false,step,s=>out.appendLine(s));
-  try{
-    try{await swd.compare(link,im,step);}
-    catch(e){
-      if(e.code!=='STC_FIRMWARE_MISMATCH')throw e;
-      const expected=link.info;
-      await link.end();link=null;step.check?.();
+  const requestWrite=async e=>{
       const result=await v.window.showWarningMessage(e.message+' 要下载并调试本次编译结果吗？',
         {modal:true,detail:c.target+' · '+dir+'\n'+flash.description(c)+'\n'+
-          (c.target.startsWith('STC32G')?'G 系列尚未实板验证，请先备份并核对分区。\n':'')+
-          '将覆盖涉及的程序区，保留硬件选项。取消不会写入 Flash。'},'下载并开始调试');
-      if(result!=='下载并开始调试')return;
-      await check();
-      await swd.program(c,res.firmware,step,s=>out.appendLine(s),reserve,expected);
-      await check();
-      step.check?.();link=await swd.connect(c,false,step,s=>out.appendLine(s));
-      if(link.info.uid!==expected.uid||link.info.limit!==expected.limit)throw Error('下载后芯片或分区变化。');
-      await swd.compare(link,im,step);
-    }
-    step.check?.();
-    const r=await link.ask('state');
-    if(r.running||r.pc!==base)throw Error('CPU 未停在复位入口。');
-    return link;
-  }catch(e){if(link)await link.end().catch(()=>{});throw e;}
+          swdEvidence(c.target)+'\n'+
+          '请先备份并核对分区。下载将覆盖涉及的程序区，保留持久硬件选项。取消不会写入 Flash。'},'下载并开始调试');
+      if(result==='下载并开始调试')return {firmware:res.firmware,reserve};
+  };
+  const log=s=>out.appendLine(s);
+  if(step.share){
+    return step.share(operations=>require('./debug-launch').launch(path.join(__dirname,'stc-debug-worker.js'),{
+      platform:'stc',part:c.target,dir,operations,settings:c,original,reserve,meta:res.debugMeta,firmware:res.firmware
+    },{step,log,check,approve:async e=>!!await requestWrite(e)}));
+  }
+  return require('./stc-debug-service').connect({config:c,image:im,check,step,log,requestWrite});
 }
 function attach(ctx,out,register,compile){
   let active,pending;
   ctx.subscriptions.push(v.debug.registerDebugAdapterDescriptorFactory(type,{
     createDebugAdapterDescriptor(session){
-      if(!pending||session.configuration.ticket!==pending.ticket)throw Error('请从“STC助手：启动 Link1D 源码调试”启动。');
+      if(!pending||session.configuration.ticket!==pending.ticket)throw Error('请从“STC助手：启动源码调试”启动。');
       active=pending.adapter;
       pending.step.bindDebug(session,active);pending=null;
       return new v.DebugAdapterInlineImplementation(active);
@@ -272,10 +263,10 @@ function attach(ctx,out,register,compile){
     const live=v.debug.activeDebugSession;
     if(live?.type===type)await live.customRequest('stepIn',{threadId:1,granularity:'instruction'});
   }));
-  register('linkDebug',async(dir,step)=>{
+  register('debug',async(dir,step)=>{
     if(active||pending)throw Error('已有 Link1D 调试会话。');
     const target=(await project.config(dir)).target;
-    if(!swd.supported(target))throw Error('Link1D 源码调试仅适用于 支持的 STC32 型号。');
+    if(!swd.supported(target))throw Error(flash.accessBlock(target,'swd')||'Link1D 源码调试仅适用于支持 SWD 的 STC32 型号。');
     let c=await flash.read(dir,target);
     const original=JSON.stringify(c);
     flash.validate(c,target,true);
@@ -295,9 +286,10 @@ function attach(ctx,out,register,compile){
     if(!map.byPc.size)throw Error('没有可用的源码行。请检查工程源文件和编译优化。');
     let link;
     try{link=await connect(dir,c,original,res,im,map,reserve,out,step);}
-    catch(e){if(e.code!=='STC_STOP')out.swdResult?.(dir,c,e);throw e;}
+    catch(e){if(e.code!=='MCU_STOP')out.swdResult?.(dir,c,e);throw e;}
     if(link)out.swdResult?.(dir,c);
     if(!link)return;
+    if(step.share)return link;
     let adapter;
     try{
       step('打开 VS Code 源码调试面板');
@@ -317,4 +309,3 @@ function attach(ctx,out,register,compile){
   });
 }
 module.exports={attach,Adapter,connect};
-

@@ -27,3 +27,17 @@
 /插件源码/newisp-LICENSE.txt
 /插件源码/bridge.js
 /插件源码/offline/STC251-CLI-*
+
+# Local acceptance records and working notes. Keep the sanitized test fixture.
+/docs/3.0.0/实板验收/*
+!/docs/3.0.0/实板验收/dev.42-STC8握手.txt
+/docs/3.0.0/工程盘点.md
+/docs/3.0.0/开发记录.md
+/docs/3.0.0/开发路线.md
+/docs/3.0.0/dev.35离线回归与换板计划.md
+/docs/3.0.0/dev.36-G12临时时钟.md
+/docs/3.0.0/dev.39-G12动态校准.md
+/docs/3.0.0/dev.40-串口偶校验与部署.md
+/docs/3.0.0/dev.41-串口与平台范围.md
+/docs/3.0.0/dev.42-交付与回归.md
+/docs/3.1.0/版本说明.md

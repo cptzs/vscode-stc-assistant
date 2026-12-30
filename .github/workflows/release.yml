@@ -36,14 +36,39 @@ jobs:
           & (Join-Path $vs 'Common7\Tools\Launch-VsDevShell.ps1') -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
           .\build.ps1 -Test
           $files = @(Get-ChildItem -LiteralPath '.\.build' -Recurse -File -Filter '*.vsix')
-          if ($files.Count -ne 1) { throw 'Expected one release package' }
-          Copy-Item -LiteralPath $files[0].FullName -Destination '.\STC-Assistant.vsix'
-          .\tools\check-release.ps1 -Vsix '.\STC-Assistant.vsix'
-          $hash = (Get-FileHash -LiteralPath '.\STC-Assistant.vsix').Hash.ToLowerInvariant()
-          "$hash  STC-Assistant.vsix" | Set-Content -LiteralPath '.\STC-Assistant.vsix.sha256' -Encoding ascii
-      - name: Attach the verified VSIX and checksum to the latest release
+          if ($files.Count -ne 3) { throw 'Expected three release components' }
+          foreach ($brand in 'MCU','STC','STM') {
+            $source = @($files | Where-Object { $_.Name.StartsWith("$brand-Assistant-") })
+            if ($source.Count -ne 1) { throw "Expected one $brand package" }
+            $name = "$brand-Assistant.vsix"
+            Copy-Item -LiteralPath $source[0].FullName -Destination $name
+            .\tools\check-release.ps1 -Vsix $name
+            $hash = (Get-FileHash -LiteralPath $name).Hash.ToLowerInvariant()
+            "$hash  $name" | Set-Content -LiteralPath "$name.sha256" -Encoding ascii
+          }
+      - name: Attach the verified components and checksums
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $notes = 'Windows x64 · VS Code 1.106+。新版扩展标识为 `lidranger.stc-assistant`。从 2.17.3 或更早版本升级时，请[先禁用旧版并迁移本机资源](https://github.com/cptzs/vscode-stc-assistant/blob/main/BUILD.md#从旧版升级)。安装下方 STC-Assistant.vsix 后打开左侧 STC助手。首次缺少资源时会自动打开「配置开发环境」，也可点击工具栏底部的「部署官方资源」。缺失项需阅读并勾选个人学习或兴趣开发用途确认后再下载。详见[安装指南](https://github.com/cptzs/vscode-stc-assistant/blob/main/BUILD.md)。'
-          gh release create $env:GITHUB_REF_NAME '.\STC-Assistant.vsix' '.\STC-Assistant.vsix.sha256' --verify-tag --latest --title "STC Assistant for VS Code $env:GITHUB_REF_NAME" --notes $notes
+          # Publishing a tested build through Releases can also create the tag.
+          # Validate those exact assets instead of creating a second release.
+          $release = gh release view $env:GITHUB_REF_NAME --json tagName,isDraft 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            $published = $release | ConvertFrom-Json
+            if ($published.isDraft -or $published.tagName -cne $env:GITHUB_REF_NAME) { throw 'Unexpected release state' }
+            gh release download $env:GITHUB_REF_NAME --pattern '*.vsix' --pattern '*.vsix.sha256' --dir verified
+            if ($LASTEXITCODE) { throw 'Cannot read release assets' }
+            foreach ($brand in 'MCU','STC','STM') {
+              $name = "$brand-Assistant.vsix"
+              $file = Join-Path verified $name
+              .\tools\check-release.ps1 -Vsix $file
+              $hash = (Get-FileHash -LiteralPath $file).Hash.ToLowerInvariant()
+              if ((Get-Content -LiteralPath "$file.sha256" -Raw).Trim() -cne "$hash  $name") {
+                throw "Checksum mismatch for $name"
+              }
+            }
+            Write-Host 'Existing release verified.'
+            exit 0
+          }
+          $notes = 'Windows x64 · VS Code 1.106+。先安装 MCU-Assistant.vsix，再按需安装 STC-Assistant.vsix 或 STM-Assistant.vsix。可同时安装两个品牌。请使用同一版本的组件，全新安装后重新加载窗口。详见[安装指南](https://github.com/cptzs/vscode-stc-assistant/blob/main/BUILD.md)。'
+          gh release create $env:GITHUB_REF_NAME MCU-Assistant.vsix MCU-Assistant.vsix.sha256 STC-Assistant.vsix STC-Assistant.vsix.sha256 STM-Assistant.vsix STM-Assistant.vsix.sha256 --verify-tag --latest --title "MCU Assistant for VS Code $env:GITHUB_REF_NAME" --notes $notes

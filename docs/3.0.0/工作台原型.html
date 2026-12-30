@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>MCU Assistant · 3.0.0 工作台预览</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#111419;--bar:#171b21;--surface:#1c2129;--raised:#252b35;--hover:#303a46;--line:#303740;--text:#dbe3ec;--muted:#9caaba;--dim:#8290a1;--blue:#77baff;--accent:#70d7bc;--ink:#0c2622;--warn:#f3bd78;--red:#fc8992;--lilac:#bca4fa;--code:#d2ddea;--codebg:#14181e;--cm:#85a18d;--num:#eda878;--shadow:#080a0d66;--mono:Consolas,'Cascadia Mono',monospace}
+body.light{color-scheme:light;--bg:#edf1f5;--bar:#f6f8fa;--surface:#fff;--raised:#f0f4f7;--hover:#e3edf5;--line:#d5dce5;--text:#233346;--muted:#4d6177;--dim:#61748b;--blue:#1264b6;--accent:#087c6a;--ink:#fff;--warn:#955608;--red:#c43143;--lilac:#7646aa;--code:#273952;--codebg:#fff;--cm:#467b57;--num:#b14b1a;--shadow:#24344a1a}
+body{margin:0;background:var(--bg);color:var(--text);font:13px/1.55 "Segoe UI","Microsoft YaHei UI",sans-serif}
+button,select,input{font:inherit;color:inherit;background:var(--raised);border:1px solid var(--line);border-radius:5px;min-height:32px;padding:5px 9px;max-width:100%}
+button{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}
+button:hover:not(:disabled){background:var(--hover);border-color:var(--dim)}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+button:disabled,select:disabled,input:disabled{opacity:.48;cursor:not-allowed}
+button.primary,.primary:hover:not(:disabled){background:var(--accent);color:var(--ink);font-weight:650;border-color:transparent}
+button.primary:hover:not(:disabled){filter:brightness(1.08)}
+button.low{background:transparent;border-color:transparent;padding:4px 7px}
+button.danger{color:var(--red);border-color:currentColor}
+select{width:100%;text-overflow:ellipsis;cursor:pointer}
+svg{height:17px;width:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:middle}
+small,.muted{color:var(--muted);font-size:12px}
+b,h1,h2,h3,strong{font-weight:600}h1,h2,h3,p{margin:0}h1{font-size:23px;letter-spacing:-.5px}h2{font-size:14px}h3{font-size:13px}
+.ok{color:var(--accent)}.blue{color:var(--blue)}.warn{color:var(--warn)}.purple{color:var(--lilac)}.red{color:var(--red)}
+.mono,code,kbd{font-family:var(--mono);font-variant-numeric:tabular-nums}
+kbd{font-size:11px;padding:1px 4px;color:var(--muted);border:1px solid var(--line);border-radius:4px}
+.row,.between,.title,.nav,.head,.toolbarfoot,.device{display:flex;align-items:center;gap:9px;min-width:0}
+.between,.head,.toolbarfoot{justify-content:space-between}
+.wrap{flex-wrap:wrap}.push{margin-left:auto}.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+#app{display:grid;grid-template-rows:57px minmax(0,1fr) 27px;height:100vh;height:100dvh;min-height:550px}
+.title{padding:0 17px;background:var(--bg);border-bottom:1px solid var(--line);gap:15px}
+.logo{width:32px;height:32px;display:grid;place-content:center;color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent);border-radius:8px}
+.logo svg{width:24px;height:24px}
+.brand{font-size:15px;letter-spacing:.2px;white-space:nowrap}
+.version{font:11px var(--mono);color:var(--muted);margin-left:5px}
+.nav{margin:auto;gap:4px}
+.nav button{background:transparent;border-color:transparent;color:var(--muted);padding:7px 13px}
+.nav button.sel{background:var(--raised);color:var(--text);border-color:var(--line)}
+.nav button.sel svg{color:var(--accent)}
+.pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);color:var(--muted);font-size:11px;white-space:nowrap;padding:2px 7px;border-radius:5px}
+.demo{font-size:12px;white-space:nowrap;color:var(--warn);display:inline-flex;gap:7px;align-items:center}
+.shell{display:grid;grid-template-columns:clamp(239px,19.7vw,296px) minmax(0,1fr) clamp(283px,23.75vw,366px);overflow:hidden}
+#left,#right{background:var(--bar);min-height:0;min-width:0;overflow:auto}
+#left{border-right:1px solid var(--line);padding:0 12px}
+#right{border-left:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden}
+.head{height:44px;flex:none}.head h2{display:flex;gap:7px;align-items:center}
+#left select{font-weight:600;font-size:12px}
+.tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:9px}
+.tools.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.tools button{padding:6px 0;flex-direction:column;gap:3px;background:var(--surface);font-size:12px;min-height:54px}
+.tools svg{width:20px;height:20px}
+.tools button.sel,.subnav button.sel{border-color:color-mix(in srgb,var(--blue) 55%,transparent);color:var(--blue);background:color-mix(in srgb,var(--blue) 9%,transparent)}
+.toolbarfoot{margin:8px 0 6px;font-size:12px;color:var(--muted)}
+#left .toolbarfoot button{padding-inline:3px}
+.rule{border-top:1px solid var(--line);margin-inline:-12px;padding:0 12px}
+.tree{padding-bottom:14px;line-height:1.85}
+.tree button{min-height:27px;padding:2px 6px;width:100%;justify-content:flex-start;border-color:transparent;background:transparent;text-align:left;font:13px/1.4 "Segoe UI",sans-serif}
+.tree details{margin-left:12px}.tree summary{cursor:pointer;color:var(--muted);padding:2px 0}.tree details button{padding-left:18px}
+.tree b{display:flex;gap:6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.tree .chosen{background:color-mix(in srgb,var(--blue) 12%,transparent);color:var(--blue)}
+.tree svg{width:15px}.tree .row{padding-bottom:4px}.page h1{line-height:1.4}.page .kv code{min-width:0}.page .field input{width:100%}.fileKind{font:bold 13px var(--mono);width:14px;display:inline-block}
+#center{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--codebg);position:relative}
+.tabs{min-height:42px;display:flex;align-items:stretch;background:var(--bg);overflow:auto;border-bottom:1px solid var(--line)}
+.tabs button{border:0;border-right:1px solid var(--line);border-radius:0;padding:0 14px;color:var(--muted);background:transparent;min-height:40px}
+.tabs button.sel{box-shadow:inset 0 2px var(--accent);background:var(--codebg);color:var(--text)}
+.crumbs{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:12px;min-height:35px;padding:4px 17px;white-space:nowrap;overflow:hidden;border-bottom:1px solid color-mix(in srgb,var(--line) 54%,transparent)}
+.editor{overflow:auto;flex:1;padding:15px 0 32px;min-height:100px;position:relative}
+.code{display:grid;grid-template-columns:26px 34px auto;align-items:center;min-width:max-content;line-height:1.64;font:14px/1.67 var(--mono);color:var(--code)}
+.code code{white-space:pre;padding:0 21px}.code .ln{color:var(--dim);text-align:right;font-size:12px}
+.code .gut{height:21px;min-height:0;background:none;border:0;cursor:pointer;padding:0;color:var(--red);font-size:15px}
+.code .gut:enabled:hover{color:var(--red);background:var(--raised)}.gut:enabled:not(.bp):hover:after{content:'●';opacity:.5}
+.code.hot{background:color-mix(in srgb,var(--warn) 14%,transparent);box-shadow:inset 3px 0 var(--warn)}
+.code.hot .ln{color:var(--warn)}.kw{color:var(--lilac)}.fn{color:#e2ca8a}.light .fn{color:#916700}.tp{color:var(--blue)}.number{color:var(--num)}.comment{color:var(--cm)}
+.tip{background:var(--bar);padding:10px 16px;color:var(--muted);border-top:1px solid var(--line);font-size:12px;display:flex;align-items:center;gap:8px}
+.debug{max-height:46%;overflow:auto;background:var(--bar);border-top:1px solid var(--line);padding:9px 14px 12px}
+.debug .row{gap:5px;flex-wrap:wrap}
+.debug button{font-size:12px}
+.watch{display:grid;grid-template-columns:1.2fr 1fr;gap:12px;margin-top:12px}
+.watch section{min-width:0}.watch h3{margin-bottom:6px;color:var(--muted)}
+.watch .between{border-top:1px solid var(--line);padding:5px 0;font-size:12px}
+.panel{padding:0 15px 12px;overflow:auto;min-height:0;flex:0 1 auto;max-height:68%}
+.device{padding-bottom:12px;margin-bottom:11px;border-bottom:1px solid var(--line)}
+.device .chip{width:35px;height:35px;color:var(--blue);display:grid;place-items:center;background:var(--raised);border-radius:7px}.chip svg{width:23px;height:23px}
+.device strong{font:600 14px var(--mono)}.device small{display:block}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 10px}
+.field{display:flex;flex-direction:column;color:var(--muted);gap:4px;font-size:12px;min-width:0}
+.field select,.field input{color:var(--text);min-width:0;font-size:13px}
+#right select{font-size:12px;padding:4px 6px;min-height:30px}
+.full{grid-column:1/-1}.fullbtn{width:100%;margin-top:10px}
+.check{display:flex;align-items:center;gap:6px;font-size:12px}
+input[type=checkbox]{min-height:0;accent-color:var(--accent);margin:0;width:14px;height:14px}
+.memory{border-top:1px solid var(--line);margin-top:13px;padding-top:10px}
+.meter{height:5px;background:var(--raised);border-radius:4px;overflow:hidden;margin-top:5px}.meter i{display:block;min-width:0;height:100%;border-radius:4px}
+.memory .meterrow{margin-top:8px;font:12px var(--mono)}
+.feed{flex:1 1 32%;min-height:114px;display:flex;flex-direction:column;border-top:1px solid var(--line)}
+.feed .head{padding:0 14px;height:39px}.feed button{font-size:12px;color:var(--muted)}
+#logs{overflow:auto;padding:0 15px 8px;min-height:0;flex:1}
+.log{padding:8px 0 9px;border-top:1px solid var(--line);font-size:12px}
+.log p{margin-left:18px;color:var(--muted);overflow-wrap:anywhere}.log time{font:11px var(--mono);color:var(--dim)}
+.log summary{color:var(--blue);cursor:pointer;margin-left:18px}.log pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px}
+footer{display:flex;align-items:center;font-size:12px;padding:0 14px;gap:17px;background:var(--bg);border-top:1px solid var(--line);color:var(--muted);white-space:nowrap;overflow:hidden}
+footer svg{width:14px}
+.page{overflow:auto;flex:1;padding:clamp(16px,2.5vw,38px);scrollbar-gutter:stable}
+.page>article{max-width:800px;margin:auto}.page p{color:var(--muted);font-size:13px;margin:6px 0 14px}
+.eyebrow{font:600 11px var(--mono);letter-spacing:1.4px;color:var(--accent);margin-bottom:5px}
+.box{border:1px solid var(--line);background:var(--bar);border-radius:8px;margin-top:14px;overflow:hidden}
+.box>div{padding:13px 15px}.box>div+div{border-top:1px solid var(--line)}
+.box .muted{display:block;margin-top:3px;overflow-wrap:anywhere}.box h3{font-size:14px}
+.page .subnav{display:flex;gap:5px;flex-wrap:wrap;margin:15px 0 6px}
+.subnav button{font-size:12px}
+.page .actions{display:flex;justify-content:flex-end;gap:9px;flex-wrap:wrap;margin-top:19px}
+.note{border-left:2px solid var(--blue);padding:9px 12px;font-size:12px;background:var(--bar);color:var(--muted);margin-top:16px}
+.pin{font-size:11px;color:var(--accent);padding:1px 6px;background:color-mix(in srgb,var(--accent) 10%,transparent);border-radius:4px}
+.page pre{font:12px/1.65 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted);margin:0}
+.page .kv{display:grid;grid-template-columns:minmax(88px,30%) minmax(0,1fr);gap:8px;align-items:center}.kv>span{color:var(--muted)}
+.page .kv code{overflow-wrap:anywhere}
+.page .box .between{flex-wrap:wrap}
+.page .box .row{flex-wrap:wrap}.page input:invalid{border-color:var(--red)}
+#toast{position:fixed;left:50%;bottom:46px;transform:translateX(-50%);background:var(--raised);color:var(--text);padding:10px 17px;border:1px solid var(--dim);box-shadow:0 6px 24px var(--shadow);font-size:13px;border-radius:7px;max-width:min(90vw,650px);z-index:9}
+[hidden]{display:none!important}
+*{scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+@media(min-width:1500px){.editor .code{font-size:15px}.tools button{min-height:62px}}
+@media(max-height:760px){.panel{padding:0 12px 8px}.head{height:36px}.device{padding-bottom:7px;margin-bottom:7px}.memory{margin-top:8px;padding-top:7px}.memory .meterrow{margin-top:6px}.grid2{gap:6px}.code{font-size:13px}.tools button{min-height:49px}}
+@media(max-width:1170px){.nav button{padding:6px 9px}.brand .version,.demo span{display:none}.code{font-size:13px;grid-template-columns:21px 28px auto}.code code{padding:0 12px}.page{padding:16px}.title{gap:9px}.page .grid2{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:1000px){.shell{grid-template-columns:212px minmax(0,1fr) 252px}#left{padding:0 8px}.rule{margin-inline:-8px;padding:0 8px}.panel{padding:0 10px 10px}.tools{gap:3px}.tools button{font-size:11px}.nav button svg,.version,.demo,.demo span{display:none}.page .kv{grid-template-columns:1fr}.tip{display:block}.tip svg{margin-right:5px}.device strong{font-size:13px}}
+@media(max-width:850px){#app{height:auto;min-height:100dvh;display:block}.shell{display:flex;flex-direction:column;overflow:visible}.title{flex-wrap:wrap;padding:10px;gap:8px}.nav{order:3;width:100%;overflow:auto;margin:0}.demo{display:flex;margin-left:auto}.demo span{display:inline}.nav button{flex:1}.title>.push{margin:0}#left{border:0;padding:0 12px}.tools{gap:6px}.tools button{min-height:39px;flex-direction:row;font-size:12px}.tools svg{height:16px;width:16px}.rule,.toolbarfoot{display:none}#center{min-height:440px;height:62dvh;order:2}.panel{max-height:none;padding:0 14px 12px}#right{order:3;border:0}#logs{max-height:280px}.page .grid2{grid-template-columns:repeat(2,minmax(0,1fr))}.page .kv{grid-template-columns:1fr 2fr}.tabs{margin-top:9px}.tip{padding:6px 12px}.tip kbd{display:inline}.tip{display:block}.tip svg{margin-right:6px}footer{gap:8px;padding:5px 9px;flex-wrap:wrap}.debug{max-height:54%}}
+@media(max-width:500px){.tools button{flex-direction:column;min-height:45px}.tools{margin-top:5px}.page .grid2{grid-template-columns:minmax(0,1fr)}.nav button{padding:5px 8px}.watch{grid-template-columns:1fr}.title .logo{display:none}.nav{gap:3px}.nav button{font-size:12px}.tip{font-size:11px}.brand{font-size:14px}}
+</style></head>
+<body><div id="app">
+<header class="title" id="top"></header>
+<div class="shell"><aside id="left" aria-label="工具栏和项目文件"></aside><main id="center"></main><aside id="right" aria-label="概览与消息"></aside></div>
+<footer id="foot"></footer></div><div id="toast" role="status" hidden></div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const icons={
+ chip:'M5 5h14v14H5z M9 9h6v6H9z M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3',
+ edit:'M3 4h18v16H3zM8 4v16m8-11-3 3 3 3',
+ setup:'M3 7h5m4 0h9M3 17h9m4 0h5M8 5h4v4H8zM12 15h4v4h-4z',
+ folder:'M2 6V4h7l2 3h11v13H2zM2 11h20',
+ plus:'M3 5h7l2 3h9v12H3zM12 11v6m-3-3h6',
+ imp:'M13 4h7v16h-7M3 12h13m-5-5 5 5-5 5',
+ board:'M3 4h18v16H3zM3 9h18M9 9v11',
+ install:'M12 3v12m-5-5 5 5 5-5M3 15v5h18v-5',
+ theme:'M12 3v2m0 14v2M3 12h2m14 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0',
+ check:'M14 2H5v20h14V7zM14 2v5h5M8 14l3 3 5-6',
+ build:'M14 5l5-3 2 2-3 5 1 3-4 4-4-2-7 7-2-2 7-7-2-4 4-4z',
+ debug:'M6 3v18l14-9z',stop:'M5 5h14v14H5z',serial:'M2 4h20v16H2zM6 9l3 3-3 3m6 0h5',
+ gen:'M8 6l-6 6 6 6M16 6l6 6-6 6M14 3l-4 18',mod:'M5 3h11l4 4v14H5zM10 13h6m-3-3v6',
+ log:'M4 4h16v13H9l-5 4zM8 9h8m-8 4h6',clear:'M5 6h14l-1 15H6zM3 6h18M9 6V3h6v3M10 10v7m4-7v7',
+ ok:'M20 6L9 17l-5-5',reset:'M4 12a8 8 0 1 1 2 6M4 5v7h7',close:'M6 6l12 12M6 18L18 6',info:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 11v6M12 7v1'
+};
+const icon=(name,cls='')=>'<svg class="'+cls+'" aria-hidden="true" viewBox="0 0 24 24"><path d="'+(icons[name]||icons.chip)+'"/></svg>';
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const dot=t=>'<i class="dot '+t+'"></i>';
+const bt=(id,label,img='',cls='',off=false,title='')=>'<button data-a="'+id+'" class="'+cls+'" '+(off?'disabled ':'')+' title="'+esc(title||label)+'" aria-label="'+esc(title||label)+'">'+(img?icon(img):'')+label+'</button>';
+function sel(k,opts,value,disabled=false,label=k){return '<select aria-label="'+esc(label)+'" data-k="'+k+'" '+(disabled?'disabled':'')+'>'+opts.map(o=>{let [v,l]=Array.isArray(o)?o:[o,o];return '<option value="'+esc(v)+'" '+(String(v)===String(value)?'selected':'')+'>'+esc(l)+'</option>'}).join('')+'</select>'}
+const field=(t,k,opts,val,off=false,cl='')=>'<label class="field '+cl+'">'+t+sel(k,opts,val,off,t)+'</label>';
+const ch=(k,text,val,off=false)=>'<label class="check"><input type="checkbox" data-k="'+k+'" '+(val?'checked ':'')+(off?'disabled':'')+'>'+text+'</label>';
+const div=x=>'<div>'+x+'</div>',box=(...xs)=>'<div class="box">'+xs.map(div).join('')+'</div>',kv=(k,v)=>'<div class="kv"><span>'+k+'</span><code>'+v+'</code></div>';
+const before=(eyebrow,h,p)=>'<div class="eyebrow">'+eyebrow+'</div><h1>'+h+'</h1><p>'+p+'</p>';
+const note=t=>'<div class="note">'+t+'</div>',tabs=(list,selId)=>'<div class="subnav">'+list.map(([id,label])=>bt(id,label,'',selId===id?'sel':'')).join('')+'</div>';
+
+const base=[
+ {name:'BlinkLab',part:'STM32F103RCT6',short:'F103RC',arm:true,kind:'CMSIS',debug:'Debug',speed:'1000',probe:'ST-LINK V2',reset:'系统复位',run:true,opt:'Og',built:true},
+ {name:'STC8 基础工程',part:'STC8A8K64D4',short:'STC8A',arm:false,kind:'STC C',port:'COM3',clock:'沿用芯片',reset:'沿用芯片',eep:'沿用分区',built:true,accel:true}
+];
+const sources={
+ 'main.c':['#include "main.h"','#include "counter.h"','','volatile uint32_t ticks = 0;','','int main(void)','{','    SystemInitApp();','','    while (1)','    {','        ticks = next_count(ticks);','        wait_tick();','    }','}'],
+ 'counter.c':['#include "counter.h"','','uint32_t next_count(uint32_t value)','{','    uint32_t result = value + 1U;','    return result;','}'],
+ 'main.h':['#pragma once','#include <stdint.h>','#include "stm32f1xx.h"','','void SystemInitApp(void);','void wait_tick(void);'],
+ 'counter.h':['#pragma once','#include <stdint.h>','','uint32_t next_count(uint32_t value);'],
+ 'board.c':['#include "main.h"','','void SystemInitApp(void)','{','    SystemCoreClockUpdate();','    SysTick_Config(SystemCoreClock / 1000U);','}','','void wait_tick(void)','{','    while (!(SysTick->CTRL & SysTick_CTRL_COUNTFLAG_Msk)) {}','}','','void SysTick_Handler(void) {}'],
+ 'empty.c':['#include "main.h"','','int main(void)','{','    while (1)','    {','    }','}'],
+ 'stc.c':['#include <STC8A8K64D4.H>','#include <stdint.h>','','void main(void)','{','    while (1)','    {','    }','}']
+};
+base[0].binding='BlinkLab.ioc';base[0].kind='HAL';
+base.push({...base[1],stc32:true,name:'AiLab',part:'STC32G144K246',short:'G144',binding:'led.aic',built:false});
+let projects,idx,view,file,projTab,impTab,framework,ready,fail,busy,dbg,logs,noticeTimer,jobTimer,bps,resourceTab,selectedBoard;
+const cur=()=>projects[idx];
+let draft='';
+const names={edit:'工作台',new:'新建工程',import:'导入工程',settings:'工程管理',env:'开发环境',official:'官方工具',delay:'软件延时'};
+const navIcons=['board','plus','imp','setup','install','gen','gen'];
+function initial(){
+ route='tool';boardPart=parts[0];flow=null;
+ projects=base.map(x=>({...x}));idx=0;draft='';view='edit';file='main.c';projTab='target';impTab='f1';framework='CMSIS';selectedBoard='f1';ready=true;fail='正常连接';busy=null;dbg=null;resourceTab='arm';bps=new Set(['main.c:12']);
+ logs=[{title:'编译通过',text:'BlinkLab.elf · Debug · 生成 HEX 与 MAP',kind:'ok',extra:'演示输出\narm-none-eabi-gcc · Cortex-M3\nFlash 12 864 B · RAM 2 240 B\n已生成 ELF / HEX / BIN / MAP',time:'10:32:08'},{title:'探针就绪',text:'ST-LINK V2 · 已选择 SWD 接口',kind:'blue',time:'10:32:04'}]
+}
+function toast(t){$('toast').textContent=t;$('toast').hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('toast').hidden=true,2700)}
+function add(title,text,kind='ok',extra=''){logs.unshift({title,text,kind,extra,time:new Date().toTimeString().slice(0,8)});logs.length=Math.min(logs.length,18)}
+function previewing(){return view==='new'||view==='import'||view==='official'}
+function render(){
+ const p=cur(),arm=p.arm,locked=!!(busy||dbg);
+ $('top').innerHTML='<div class="row"><div class="logo">'+icon('chip')+'</div><b class="brand">MCU Assistant<span class="version">3.0.0</span></b></div><nav class="nav">'+Object.keys(names).slice(0,5).map((v,i)=>bt('go:'+v,names[v],navIcons[i],view===v?'sel':'',locked&&v!=='edit')).join('')+'</nav><div class="demo">'+dot('warn')+'交互原型<span> · 仅模拟</span></div>'+bt('theme','','theme','low',false,'切换明暗主题')+bt('reset','','reset','low',false,'重置原型');
+ const tool=(a,t,im,c,off=false,help='')=>'<button data-a="'+a+'" title="'+esc(previewing()&&['check','build','flash','debug'].includes(a)?'返回工作台操作当前工程':help||t)+'" class="'+((a==='go:'+view||a==='swd'&&view==='settings'&&projTab==='probe')?'sel':'')+'" '+(off||((previewing()||p.stc32||p.pending)&&['check','build','flash','debug'].includes(a))?'disabled':'')+'>'+icon(im,c)+'<span>'+t+'</span></button>';
+ const group=(s,n='')=>'<div class="tools '+n+'">'+s+'</div>';
+ $('left').innerHTML='<div class="head"><h2>'+icon('chip')+'工具栏</h2>'+(locked?bt('stop','停止','stop','danger',busy?.stop):'<span class="pill">'+(arm?'STM32':'STC')+'</span>')+'</div>'+
+ sel('project',projects.map((x,i)=>[i,x.name+' · '+x.short]),idx,locked,'当前工程')+
+ group(tool('check','检查','check','',locked)+tool('build','编译','build','blue',locked,'编译 · F7')+tool('flash','下载','install','warn',locked,'编译并下载 · Ctrl+F7')+tool('debug',dbg?'继续':'调试','debug','ok',!!busy||!arm,p.stc32?'原型未模拟 Link1D 调试':!arm?'STC8 不支持 Link1D 调试':'调试 · F5'))+
+ group(tool('serial','串口助手','serial','ok',locked)+(arm||p.stc32?tool('go:delay','软件延时','gen','purple',locked)+tool('go:official',arm?'CubeMX':'AiCube','chip','blue',locked):tool('gen','代码生成','gen','purple',locked))+tool('swd',arm?'下载调试':'下载模式','setup','blue',locked),arm||p.stc32?'':'three')+
+ group(tool('go:new','新建工程','plus','',locked)+tool('go:import','导入工程','imp','',locked)+tool('module','新建模块','mod','',locked)+tool('go:settings','工程管理','setup','',locked))+
+ '<div class="toolbarfoot">'+bt('go:env',dot(arm&&!ready?'warn':'ok')+(arm?(ready?'Arm GCC · 已就绪':'配置 STM32 环境'):'CLI 0.93 · 官方资源'),'','low',locked)+bt('logs','','log','low',false,'定位消息')+'</div><div class="rule"><div class="head"><h2>项目文件</h2><small>'+(arm?'CMake':'STC')+'</small></div>'+tree()+'</div>';
+ const sc=$('center').querySelector('.page')?.scrollTop||0;
+ $('center').innerHTML=view==='edit'?editor():'<div class="tabs">'+bt('go:edit','main.c','edit')+bt('go:'+view,names[view],navIcons[Object.keys(names).indexOf(view)],'sel')+bt('go:edit','','close','low push',false,'返回工作台')+'</div><div class="page"><article>'+({new:newPage,import:importPage,env:envPage,settings:settingsPage,official:officialPage,delay:delayPage}[view])()+'</article></div>';
+ if(sc&&$('center').querySelector('.page'))$('center').querySelector('.page').scrollTop=sc;
+ if(dbg)$('center').querySelector('.hot')?.scrollIntoView({block:'nearest'});
+ right();
+ $('foot').innerHTML='<span class="row">'+dot(locked?'warn':'ok')+(busy?busy.label:dbg?'已暂停 · '+dbg.fn:'就绪')+'</span><span>'+p.name+' / '+p.part+'</span><span class="push">'+(arm?'C · '+p.kind+' · '+p.debug:p.stc32?'STC C · MCS-251':'STC C · MCS-51')+'</span><span>UTF-8</span><span>本页不写入设备</span>';
+}
+function tree(){
+ const p=cur();let entries=!p.arm?{'源文件':['main.c','stc.json']}:p.empty?{'Core':['main.c','main.h'],'构建':['mcu.json','CMakeLists.txt']}:{'Core / Src':['main.c','counter.c','board.c'],'Core / Inc':['main.h','counter.h'],'构建':['mcu.json','CMakeLists.txt']};
+ return '<div class="tree"><b class="row">'+icon('folder','blue')+esc(p.name)+'</b>'+Object.entries(entries).map(([k,v])=>'<details open><summary>'+k+'</summary>'+v.map(f=>bt('file:'+f,'<span class="fileKind '+(f.endsWith('.c')?'blue':'purple')+'">'+(f.endsWith('.c')?'C':f.endsWith('.h')?'H':'{}')+'</span>'+f,'',file===f&&view==='edit'?'chosen':'',!!busy||!!dbg,f)).join('')+'</details>').join('')+'</div>';
+}
+function getSrc(f){
+ let p=cur();
+ if(f==='stc.json')return JSON.stringify({name:p.name,target:p.part,sources:['main.c']},null,2).split('\n');
+ if(f==='mcu.json')return JSON.stringify({schemaVersion:1,name:p.name,platform:'stm32',part:p.part,framework:p.kind.toLowerCase(),build:{owner:'assistant',target:p.name},download:{transport:'swd',speedKHz:Number(p.speed)}},null,2).split('\n');
+ if(f==='CMakeLists.txt')return ['# 示意摘录','cmake_minimum_required(VERSION 3.22)','project('+p.name+' C ASM)','include(cmake/assistant-sources.cmake)'];
+ if(f==='main.c'&&!p.arm)return stcSrc(p.part);
+ if(f==='main.c'&&p.empty)return p.kind==='HAL'?['#include "main.h"','','int main(void)','{','    HAL_Init();','    while (1) {}','}']:sources['empty.c'];
+ if(f==='main.h'&&p.empty)return ['#pragma once','#include "'+(p.kind==='HAL'?'stm32f1xx_hal.h':'stm32f1xx.h')+'"'];
+ return sources[f]||[];
+}
+function color(s){
+ const tokens=/(\/\/.*|#\w+|"[^"]+"|<[\w.]+>|\b(?:int|void|while|return|volatile|uint32_t|uint16_t)\b|\b\w+(?=\()|\b\d+[uU]?\b)/g;
+ return s.split(tokens).map((t,i)=>i%2===0?esc(t):'<span class="'+(t.startsWith('//')?'comment':/^["<0-9]/.test(t)?'number':/^#|^(while|return|volatile)$/.test(t)?'kw':/^(int|void|uint32_t|uint16_t)$/.test(t)?'tp':'fn')+'">'+esc(t)+'</span>').join('');
+}
+function editor(){
+ const p=cur(),files=p.arm&&!p.empty?['main.c','counter.c','main.h']:['main.c',p.arm?'main.h':'stc.json'];
+ if(!files.includes(file))files.push(file);
+ const path=!p.arm?'':file.endsWith('.c')?'Core　›　Src　›　':file.endsWith('.h')?'Core　›　Inc　›　':'';
+ const txt=getSrc(file).map((s,i)=>{
+ let line=i+1,key=file+':'+line,on=bps.has(key),hot=dbg&&line===dbg.line,able=p.arm&&!p.empty&&['main.c:12','counter.c:5'].includes(key);
+ return '<div class="code '+(hot?'hot':'')+'"><button class="gut '+(on?'bp':'')+'" title="'+(able?'切换第 '+line+' 行断点':'')+'" data-a="bp:'+line+'" '+(able?'':'disabled tabindex="-1"')+' aria-label="第 '+line+' 行断点" aria-pressed="'+on+'">'+(on?'●':hot?'▶':'')+'</button><span class="ln">'+line+'</span><code>'+color(s)+'</code></div>'}).join('');
+ return '<div class="tabs">'+files.map(f=>bt('file:'+f,'<span class="'+(f.endsWith('.c')?'blue':'purple')+' fileKind">'+(f.endsWith('.c')?'C':f.endsWith('.h')?'H':'{}')+'</span>'+f,'',file===f?'sel':'',!!dbg||!!busy,f)).join('')+'</div>'+
+ '<div class="crumbs">'+p.name+'　›　'+path+file+'<span class="push pill">只读示例</span></div><div class="editor">'+txt+'</div>'+
+ (dbg?debugPanel():'<div class="tip">'+icon('info','blue')+(p.arm&&!p.empty?'点击第 12 行左侧切换断点，按 <kbd>F5</kbd> 启动调试，继续后按 <kbd>F11</kbd> 进入函数。':p.arm?'空白模板仅演示首次编译。切回 BlinkLab 可体验跨文件调试。':p.stc32?'可从 AiCube 重新生成并检查差异。本示例不模拟 STC32 硬件操作。':'保留 STC8 串口 ISP 和硬件加速入口。此处为布局对照。')+'</div>');
+}
+function debugPanel(){
+ let d=dbg;return '<section class="debug"><div class="row"><strong class="warn">暂停 · '+d.line+' 行</strong>'+bt('debug','继续 F5','debug','low')+bt('step','单步 F10','','low',cur().empty)+bt('into','进入 F11','','low',cur().empty||d.fn!=='main'||d.line!==12)+bt('out','跳出','','low',d.fn==='main')+bt('stop','停止','stop','danger')+'</div><div class="watch"><section><h3>监视 · WATCH</h3><div class="between"><code>ticks</code><code class="ok">'+d.value+'</code></div>'+(d.fn!=='main'?'<div class="between"><code>value</code><code>'+d.value+'</code></div>':'')+'</section><section><h3>调用堆栈</h3><div class="mono blue">'+d.fn+' · '+file+':'+d.line+'</div>'+(d.fn!=='main'?'<div class="mono">main · main.c:12</div>':'')+'</section></div></section>';
+}
+function meter(k,v,cap,color,stale){return '<div class="meterrow"><div class="between"><b>'+k+'</b><span>'+(stale?'— / ':v.toLocaleString('en-US')+' / ')+cap.toLocaleString('en-US')+' B</span></div><div class="meter"><i style="width:'+(stale?0:100*v/cap)+'%;background:var(--'+color+')"></i></div></div>'}
+function right(){
+ const p=cur(),a=p.arm,locked=!!(busy||dbg);
+ let cfg=a?field('探针 · SWD','probe',['ST-LINK V2','DAPLink'],p.probe,locked)+field('请求速度','speed',['100','500','1000','2000','4000'].map(n=>[n,n+' kHz']),p.speed,locked)+field('复位策略','reset',['系统复位','硬件复位'],p.reset,locked)+field('构建配置','debug',['Debug','Release'],p.debug,locked)+
+ '<div class="row full wrap">'+ch('verify','写后校验',true,true)+ch('run','下载后运行',p.run,locked)+'</div>':
+ field('下载模式','mode',['串口 ISP'],'串口 ISP',true)+field('目标串口','port',['COM3','COM6'],p.port,locked)+field('IRC 主频','clock',['沿用芯片','24 MHz','35 MHz'],p.clock,locked)+field('复位脚','reset',['沿用芯片','低电平复位','普通 IO'],p.reset,locked)+field('EEPROM','eep',['沿用分区','1 KiB','2 KiB'],p.eep,locked,'full');
+ let stale=p.pending||!p.built,failed=a&&fail!=='正常连接',status=failed?fail:a?p.probe+' · 已枚举':p.port+' · 串口在位';
+ let mem=a?meter('Flash',p.empty?1984:12864,262144,'blue',stale)+meter('RAM 静态',p.empty?128:2240,49152,'accent',stale)+'<div class="between" style="margin-top:9px"><small>堆预留　512 B</small><small>栈预留　1 KiB</small></div>':meter('ROM',183,65536,'blue',stale)+meter('DATA',2,120,'accent',stale)+'<small>IDATA · 0 B　XDATA · 0 B　栈预留 · 26 B</small>';
+ if(p.stc32){cfg=field('下载模式','mode',['串口 ISP','USB ISP','SWD'],p.mode||'串口 ISP')+field('配置文件','config',[p.binding||'未绑定'],p.binding||'未绑定',true);mem='<small>此页仅预览 AiCube 与软件延时。</small>';status='模式预览 · 未连接'}
+ $('right').innerHTML='<div class="panel"><div class="head"><h2>设备概览</h2>'+bt('swd','','setup','low',locked,'下载参数')+'</div><div class="device"><div class="chip">'+icon('chip')+'</div><div><strong>'+p.part+'</strong><small>'+dot(failed?'warn':'ok')+'　'+status+'</small></div></div><div class="grid2">'+cfg+'</div>'+
+ (previewing()?bt('go:edit','返回当前工程','edit','fullbtn'):locked?bt('stop',busy?.stop?'等待安全停止':'停止'+(dbg?'调试':'任务'),'stop','danger fullbtn',busy?.stop):p.pending?bt('go:official','处理生成差异','gen','primary fullbtn'):p.stc32?bt('go:official','打开 AiCube','gen','primary fullbtn'):a&&!ready?bt('go:env','补齐开发环境','install','primary fullbtn'):bt('flash','编译并下载','install','primary fullbtn'))+
+ (busy?'<div class="meter"><i style="width:'+busy.percent+'%;background:var(--accent)"></i></div><small>'+busy.label+'</small>':'')+
+ '<section class="memory"><div class="between"><h3>'+(stale?'等待编译':'上次成功编译')+'</h3><small>'+(a?p.debug:'STC C')+'</small></div>'+mem+'</section></div>'+
+ '<section class="feed"><div class="head"><h2>消息　<small>'+logs.length+'</small></h2>'+bt('clear','清空','clear','low')+'</div><div id="logs" tabindex="0" aria-live="polite">'+(logs.length?logs.map(l=>'<div class="log"><div class="between"><b class="row">'+dot(l.kind)+esc(l.title)+'</b><time>'+l.time+'</time></div><p>'+esc(l.text)+'</p>'+(l.extra?'<details><summary>详细日志</summary><pre>'+esc(l.extra)+'</pre></details>':'')+'</div>').join(''):'<small>消息已清空</small>')+'</div></section>';
+}
+
+const parts=['STC32G144K246','STC32G12K128','STC32F12K54'];
+let boardPart,route,flow;
+function stcSrc(part){return ['#include <'+(part===parts[0]?part:parts.includes(part)?'STC32G':part)+'.H>',...sources['stc.c'].slice(1)]}
+function newPage(){
+ const a=selectedBoard==='f1',s=selectedBoard==='s32',part=a?base[0].part:s?boardPart:base[1].part;
+ const official=(a||s)&&route==='tool',tool=a?'CubeMX':'AiCube';
+ return before('01  /  PROJECT','新建工程','选择平台和创建方式。生成完成后，在当前窗口打开工程。')+
+ tabs([['board:f1','STM32'],['board:s32','STC32'],['board:stc','STC8']],'board:'+selectedBoard)+
+ box('<div class="grid2">'+field('目标型号','part',s?parts:[part],part,!s)+
+ '<label class="field">工程名称<input aria-label="工程名称" id="draft" maxlength="42" value="'+esc(draft||'NewLab'+projects.length)+'" required></label></div>',
+ '<div class="grid2">'+field('创建方式','route',a||s?[['tool','用 '+tool+' 新建'],['empty','空白工程']]:[['empty','空白工程']],official?'tool':'empty',!(a||s))+
+ (official?field('生成格式','format',[a?'CMake + GCC':'工程配置 + Sources'],a?'CMake + GCC':'工程配置 + Sources',true):field('工程框架','framework',a?['CMSIS','HAL']:['STC C'],a?framework:'STC C',!a))+'</div>',
+ official?kv('官方工具',a?'STM32CubeMX':'STC AiCube')+kv('生成目录','独立于工作目录')+kv('返回时选择',a?'.ioc 和根 CMakeLists.txt':'.aic 和 Sources 目录'):
+ '<h3>main.c 预览</h3><pre style="margin-top:9px">'+(!a?stcSrc(part):framework==='HAL'?['#include "main.h"','','int main(void)','{','    HAL_Init();','    while (1) {}','}']:sources['empty.c']).map(color).join('\n')+'</pre>')+
+ note(official?(a?'在 Project Manager 中选 CMake，编译器选 GCC。助手使用 Ninja 构建。':'在 AiCube 中选择同一型号，保存图形配置并生成 C 和头文件。'):'可在工程管理中随时调整项目。预览只创建内存中的工程。')+
+ '<div class="actions">'+bt('go:import','导入已有工程','imp')+bt('create',official?'打开 '+tool+' 新建':'创建空白工程','plus','primary')+'</div>'
+}
+function importPage(){
+ const a=impTab==='f1';
+ return before('02  /  IMPORT','导入官方工程','选择官方配置文件，助手将检查同目录下的生成结果。以下使用内置样例。')+
+ tabs([['imp:f1','STM32CubeMX'],['imp:s32','STC AiCube']],'imp:'+impTab)+
+ box(kv('配置文件',a?'Motor.ioc':'led.aic')+kv('目标器件',a?base[0].part:parts[0]),kv('工程内容',a?'CMakeLists.txt · Core · Drivers':'Sources · C / H')+kv('使用工具',a?'Arm GCC · Ninja':'STC251-CLI'),
+ '<b class="ok">已识别生成目录</b><span class="muted">导入独立工作副本，原目录用于下一次生成。</span>')+
+ note('已有 stc.json 或 mcu.json 的工程可直接打开文件夹。本页演示两种官方工具的导入。')+
+ '<div class="actions">'+bt('go:edit','取消')+bt('sample','检查生成结果','check','primary')+'</div>'
+}
+function startFlow(mode,a,name,part){
+ flow={mode,a,name,part,stage:mode==='import'?2:mode==='new'?1:0,choice:'',binding:(mode==='edit'&&cur().binding)||name+(a?'.ioc':'.aic')};
+ navigate('official')
+}
+function officialPage(){
+ const {a,name,part,stage,mode,choice,binding}=flow,tool=a?'STM32CubeMX':'STC AiCube',edit=mode==='edit',conflict=edit&&stage===2;
+ const timeline=['打开配置','官方生成','检查与导入'].map((t,i)=>'<b class="'+(i===stage?'blue':i<stage?'ok':'muted')+'">'+(i<stage?'✓':i+1)+'　'+t+'</b>').join('<span class="muted">›</span>');
+ return before('SYNC  /  '+(a?'STM32':'STC32'),tool,stage===2?'核对芯片、构建方式和即将同步的文件。':'原型仅模拟切换和生成，未启动外部程序。')+
+ '<div class="row wrap" style="margin-top:14px">'+timeline+'</div>'+
+ box(kv('目标',name+' · '+part)+kv(edit&&!cur().binding?'待绑定配置':'配置文件',binding)+kv('生成格式',a?'CMake · GCC · Ninja':'Sources · STC251-CLI'),
+ stage===0?'<h3>'+(cur().binding?'编辑原配置':'首次关联官方工具')+'</h3><span class="muted">'+(cur().binding?'打开已绑定配置，在原生成目录重新生成。':'新建同型号配置或选择已有配置，使用独立生成目录。')+'</span>':
+ stage===1?'<h3>请在 '+tool+' 中完成生成</h3><span class="muted">'+(a?'Project Manager → Toolchain / IDE 选 CMake，Default Compiler/Linker 选 GCC。再点 Generate Code。':'核对芯片，修改外设和引脚，保存 .aic，生成 Sources。')+'</span>':
+ '<h3 class="ok">✓　目标型号一致</h3>'+kv('已识别',a?'CMakeLists.txt · Debug · '+name+'.elf':'Sources · main.c · 配套头文件')+kv('生成文件',a?'更新 GPIO 初始化和驱动配置':'更新端口配置和器件初始化')+kv('自写模块','保留原有文件与分组')+
+ (conflict?'<div style="margin-top:12px">'+field('main.c 两边均有修改 · 示例冲突','choice',[['','请选择处理方式'],['local','保留本地修改'],['remote','采用新生成版本']],choice)+'</div>':''))+
+ note(stage<2?'返回后手动检查结果。不会因为切换窗口自动覆盖文件。':'同步前备份。完成后刷新文件树和智能提示，旧固件失效，重新编译后才可下载。')+
+ '<div class="actions">'+bt('go:edit',conflict?'稍后处理':'取消')+(stage===0?bt('launch','打开 '+(cur().binding?binding:tool),'edit','primary'):stage===1?bt('inspect','已生成，检查结果','check','primary'):bt('sync',edit?'确认同步':'导入并打开','imp','primary',conflict&&!choice))+'</div>'
+}
+function delayPage(){
+ const p=cur();
+ return before('DELAY  /  '+p.part,'软件延时','主频为演示输入，请核对运行时频率。所需时钟周期不等于循环次数。')+
+ box('<div class="grid2">'+['freq','duration'].map((k,i)=>'<label class="field">'+(i?'延时时间':'工作主频 · MHz')+'<input type="number" min="0.001" step="any" data-k="'+k+'" value="'+(p[k]??(i?1:p.arm?72:''))+'" placeholder="请确认主频"></label>').join('')+'</div>',
+ '<div class="grid2">'+field('时间单位','unit',['µs','ms','s'],p.unit||'ms')+field('输出方式','style',['函数片段','独立模块'],p.style||'函数片段')+'</div>',
+ '<h3 id="cycles" class="blue">'+cycles(p)+'</h3><span class="muted">'+(p.style==='独立模块'?'模块包含头文件、声明和实现。':'仅输出关键函数，不附加头文件。')+'</span>')+note('正式版按内核和优化选项校准。外设配置请在 '+(p.arm?'CubeMX':'AiCube')+' 中完成。')+
+ '<div class="actions">'+bt('go:edit','返回工作台')+bt('go:official','打开 '+(p.arm?'CubeMX':'AiCube'),'gen','primary')+'</div>'
+}
+function cycles(p){const n=Math.round(Number(p.freq??(p.arm?72:0))*Number(p.duration??1)*({'µs':1,ms:1000,s:1000000}[p.unit||'ms']));return Number.isSafeInteger(n)&&n>0?'约 '+n.toLocaleString('en-US')+' 个时钟周期':'请填写有效的主频和时间'}
+function intelPage(p){
+ return box('<div class="grid2">'+field('语言服务','provider',['Microsoft C/C++','clangd'],p.provider||'Microsoft C/C++')+field('当前配置','debug',['Debug','Release'],p.debug)+'</div>',
+ kv('示例编译单元','Core/Src/main.c')+kv('编译数据库','build/'+p.debug+'/compile_commands.json')+kv('编译器','arm-none-eabi-gcc · gnu11')+kv('器件宏',p.noMacro?'<b class="warn">缺少 STM32F103xE</b>':'STM32F103xE')+kv('驱动宏',p.kind==='HAL'?'USE_HAL_DRIVER':'仅 CMSIS'),
+ '<div class="between"><b class="'+(p.noMacro?'warn':'ok')+'">'+(p.noMacro?'配置异常 · 请核对目标':'✓　已匹配当前编译单元')+'</b>'+bt('macro',p.noMacro?'恢复配置':'模拟缺少器件宏')+'</div><span class="muted">'+(p.noMacro?'stm32f1xx.h 无法选择设备。修正实际构建宏后重新配置。':'编辑时自动补全、跳转和检错。包含目录见「头文件与宏」。')+'</span>')+note('这里只演示配置状态。原型没有运行语言服务。')
+}
+function settingsPage(){
+ const p=cur(),a=p.arm;
+ if(p.stc32)return before('03  /  SETTINGS','工程管理','STC32 · 官方配置与下载模式预览')+box(kv('目标',p.part)+kv('项目','stc.json')+kv('官方配置',p.binding||'未绑定'),field('下载模式','mode',['串口 ISP','USB ISP','SWD'],p.mode||'串口 ISP'))+'<div class="actions">'+bt('go:delay','软件延时')+bt('go:official','打开 AiCube','gen','primary')+'</div>';
+ let body='',options=[['set:target','芯片与构建'],['set:memory','存储器'],['set:probe',a?'下载与调试':'下载模式'],['set:files','工程文件']];
+ if(a)options.push(['set:includes','头文件与宏'],['set:intel','智能提示']);
+ if(!a)options.push(['set:accel','硬件加速']);
+ if(projTab==='intel'){body=intelPage(p)}else if(projTab==='target'){
+ body=a?box('<div class="between"><h3>'+p.part+'</h3><span class="pin">Cortex-M3</span></div>',
+ '<div class="grid2">'+field('构建配置','debug',['Debug','Release'],p.debug)+field('优化等级','opt',['O0','Og','Os','O2'],p.opt)+field('浮点 ABI','abi',['soft · 无硬件 FPU'],'soft · 无硬件 FPU',true)+field('指令集','cpu',['Thumb'],'Thumb',true)+'</div>',
+ kv('构建目标',p.name+'.elf')+kv('框架',p.kind+' · STM32Cube F1')+kv('调试信息',p.debug==='Debug'?'开启 · DWARF':'关闭')+kv('宏定义',(p.kind==='HAL'?'USE_HAL_DRIVER · ':'')+'STM32F103xE'),
+ '<h3>编译参数摘要</h3><pre>-mcpu=cortex-m3 -mthumb -mfloat-abi=soft\n-'+p.opt+(p.debug==='Debug'?' -g3':'')+' -std=gnu11</pre>'):box(kv('当前器件',p.part)+kv('架构','MCS-51')+kv('项目文件','stc.json')+kv('编译器','STC251-CLI 0.93'));
+ }else if(projTab==='probe'){
+ body=a?box('<div class="grid2">'+field('调试器','probe',['ST-LINK V2','DAPLink'],p.probe)+field('传输方式','transport',['SWD'],'SWD',true)+field('请求速度','speed',['100','500','1000','2000','4000'].map(n=>[n,n+' kHz']),p.speed)+field('复位策略','reset',['系统复位','硬件复位'],p.reset)+'</div>',
+ '<div class="row">'+ch('run','下载后运行',p.run)+ch('verify','写后校验',true,true)+'</div><span class="muted">F5 始终在写后校验，再进入调试。硬件复位须接 NRST。</span>',
+ field('仅供原型测试 · 模拟连接情况','fail',['正常连接','探针离线','型号不符','校验失败'],fail)+
+ '<span class="muted">选好后点右侧「编译并下载」，查看停止阶段和恢复提示。</span>'):box(kv('下载','串口 ISP')+field('目标串口','port',['COM3','COM6'],p.port)+note('STC8 只提供串口 ISP，复位和 EEPROM 可在右栏调整。'));
+ }else if(projTab==='memory'){
+ body=a?box(kv('Flash','0x08000000 – 0x0803FFFF')+kv('容量','256 KiB')+kv('SRAM','0x20000000 – 0x2000BFFF')+kv('容量','48 KiB'),kv('链接脚本','STM32F103RCTx_FLASH.ld')+kv('堆 / 栈预留','512 B / 1 KiB')+kv('Bootloader','当前示例无保留区'))+note('RAM 显示静态段，堆栈预留单列。实际峰值需要运行时采样。'):box(kv('ROM','64 KiB')+kv('XDATA','8 KiB')+kv('内部 RAM','DATA / IDATA / 栈'));
+  }else if(projTab==='includes'){
+ body=box('<h3>包含目录 · 按搜索顺序</h3>',kv('01','Core/Inc')+kv('02','Drivers/CMSIS/Include')+kv('03','Drivers/CMSIS/Device/ST/STM32F1xx/Include')+(p.kind==='HAL'?kv('04','Drivers/STM32F1xx_HAL_Driver/Inc'):''),
+ kv('工程宏','STM32F103xE'+(p.kind==='HAL'?' · USE_HAL_DRIVER':''))+kv('语言服务','compile_commands.json'))+note('助手托管项目由清单生成参数。外部 CMake 的搜索路径随目标读取，保留原文件。');
+ }else if(projTab==='accel'){
+ body=box(ch('accel','整数运算 · MDU16',p.accel),ch('float','浮点四则 · 不支持',false,true),ch('sqrt','平方根 · 不支持',false,true),ch('trig','三角函数 · 不支持',false,true));
+ }else{
+ body=box(kv('文件清单',a?'mcu.json':'stc.json')+kv('归属','助手管理')+kv('加入构建',p.empty||!a?'main.c':'main.c · counter.c · board.c'),'<h3>操作边界</h3><span class="muted">移动分组只改变显示顺序。移出工程保留文件，物理删除要求二次确认。当前原型不写磁盘。</span>');
+ }
+ return before('03  /  SETTINGS','工程管理','配置随 '+p.name+' 保存。这里的设置只在本次预览中生效。')+tabs(options,'set:'+projTab)+body+'<div class="actions">'+(a?bt('go:official',p.binding?'打开 '+p.binding:'关联 CubeMX','gen'):'')+bt('go:edit','返回工作台','edit','primary')+'</div>'
+}
+function envPage(){
+ const a=resourceTab==='arm',item=(name,purpose,state)=>'<div class="between"><strong>'+name+'</strong><b class="'+(state==='已就绪'?'ok':state==='待补齐'?'warn':'muted')+'">'+state+'</b></div><span class="muted">'+purpose+'</span>';
+ return before('04  /  TOOLCHAINS','开发环境','按当前平台检查。示例中所有版本、探针和部署动作均为演示。')+
+ tabs([['res:arm','STM32'],['res:stc','STC']],'res:'+resourceTab)+
+ (a?box(item('Arm GNU Toolchain','GCC / GDB / binutils · 15.2.Rel1','已就绪'),item('CMake + Ninja','构建工程和生成编译数据库','已就绪'),item('STM32Cube F1','CMSIS / HAL · 1.8.7','已就绪'),item('C / C++ 语言服务','现有 C/C++ 扩展 · 可替换为 clangd','已就绪'),item('OpenOCD + 脚本','SWD 下载、校验与本地 GDB 服务',ready?'已就绪':'待补齐'),item('Cortex-Debug','VS Code 源码断点、单步和变量监视',ready?'已就绪':'待补齐')):box(item('STC251-CLI','0.93 · 编译和静态库','已就绪'),item('STC芯片头文件库','四款芯片的寄存器定义与跳转','已就绪')))+
+ note(a?(ready?'可切换为缺件情景。编译仍可用，下载和调试会引导补齐组件。':'正式版支持选择本地目录和已获取的 VSIX。联网部署前按组件显示来源、版本和许可。'):'STC 使用确认只适用于 STC 官方资源。已有资源不会因为启用 STM32 被覆盖。')+
+ '<div class="actions">'+(a?ready?bt('missing','模拟缺少下载和调试工具'):bt('local','模拟离线导入')+bt('deploy','模拟补齐','install','primary'):'')+bt('go:edit','返回工作台')+'</div>'
+}
+
+function navigate(v){
+ if((dbg||busy)&&v!=='edit')return;
+ if(v!==view)$('center').innerHTML='';
+ view=v;render();
+ if(matchMedia('(max-width:850px)').matches)$('center').scrollIntoView({block:'start'});
+}
+function switchTo(i){
+ idx=i;file='main.c';projTab='target';fail='正常连接';resourceTab=cur().arm?'arm':'stc';logs=[];add('工程已切换',cur().part+' · 配置已隔离','blue');navigate('edit')
+}
+function pause(fn,line,val){
+ dbg={fn,line,value:val};file=fn==='main'?'main.c':'counter.c';view='edit';render();
+}
+function next(what){
+ const d=dbg;if(!d)return;
+ if(cur().empty){toast('空循环没有更多演示步骤，请停止后切回 BlinkLab');return}
+ let val=d.value;
+ if(what==='debug'){
+  if(d.fn==='main'&&d.line===12&&bps.has('counter.c:5'))return pause('next_count',5,val);
+  if(d.line!==8)val++;
+  if(bps.has('main.c:12'))return pause('main',12,val);
+  if(bps.has('counter.c:5'))return pause('next_count',5,val);
+  toast('未设断点，演示运行一轮后暂停');return pause('main',12,val);
+ }
+ if(what==='into'&&d.fn==='main'&&d.line===12)return pause('next_count',5,val);
+ if(d.fn==='next_count'){
+  if(d.line===5&&what!=='out')return pause('next_count',6,val);
+  return pause('main',13,val+1);
+ }
+ if(d.line===12)return pause('main',13,val+1);
+ pause('main',12,val);
+}
+function stop(){
+ if(dbg){dbg=null;add('调试已结束','释放探针与本次 OpenOCD 服务','blue');render();return}
+ if(!busy)return;
+ if(busy.protect){busy.stop=true;busy.label='等待安全停止';render();return}
+ clearTimeout(jobTimer);busy=null;add('已停止','写入前取消，未改动目标。','warn');render()
+}
+function run(kind){
+ if(dbg||busy)return;
+ if(cur().stc32){toast('此样例仅演示 AiCube 和软件延时');return}
+ if(cur().pending){toast('有待处理的生成差异，请先检查同步结果');return}
+ if(cur().noMacro){projTab='intel';add('配置异常','缺少器件宏，已停止。','warn');return navigate('settings')}
+ if(previewing()){toast('请返回工作台，核对当前工程后再操作');return}
+ const p=cur(),a=p.arm,fault=a?fail:'正常连接',program=['debug','flash'].includes(kind);
+ if(a&&program&&!ready){resourceTab='arm';add('需要配置环境','先补齐下载或调试组件。未写入。','warn');navigate('env');return}
+ if(kind==='debug'&&p.debug==='Release'){projTab='target';add('请先切换到 Debug','Release 未启用符号，未写入。','warn');navigate('settings');return}
+ if(kind==='debug'&&!a)return;
+ logs=[];file='main.c';view='edit';
+ const steps=['build'];if(program)steps.push('connect','identify','write','verify','end');
+ const titles={build:kind==='check'?'正在检查':'正在编译',connect:'连接探针',identify:'核对芯片与写入区域',write:'正在写入',verify:'正在校验',end:kind==='debug'?'加载调试符号':'完成下载'};
+ if(!a)titles.connect='串口握手';
+ let pos=0;
+ function finish(title,msg,kind='red'){busy=null;add(title,msg,kind);render()}
+ function tick(){
+  const id=steps[pos];busy={label:titles[id],percent:Math.round((pos+.5)*100/steps.length),protect:id==='write'||id==='verify'||id==='end',stop:busy?.stop||false};
+  if(busy.stop)busy.label='等待安全停止';
+  render();
+  jobTimer=setTimeout(()=>{
+    if(id==='build'){
+      p.built=true;add(kind==='check'?'检查通过':'编译通过',a?p.name+'.elf · '+p.debug+' · 模拟输出':'已生成 HEX · 模拟输出','ok',a?'CMake → Ninja → GCC\nELF / MAP / HEX / BIN\n未连接真实设备。':'STC251-CLI · 0.93');
+    }
+    if(id==='connect'){
+      if(fault==='探针离线')return finish('未发现选定探针','检查 USB、驱动及设备占用。未写入。');
+      add(a?'已连接探针':'串口握手成功',a?p.probe+' · 请求 '+p.speed+' kHz':p.port,'blue')
+    }
+    if(id==='identify'){
+      if(fault==='型号不符')return finish('目标与工程不符','已在擦除前停止。请检查型号与 Flash 容量。');
+      add('范围核对通过',a?'F1 系列 · 256 KiB · 内部 Flash':p.part)
+    }
+    if(id==='write')add('写入完成','第 1 次写入 · 等待校验','blue');
+    if(id==='verify'){
+      if(fault==='校验失败')return finish('校验失败','示例地址 0x08000100，已保持停机。请检查供电和连线。');
+      if(busy.stop)return finish('已安全停止','当前写入已结束，校验通过。保持停机。','warn');
+      add('校验通过','固件与写入数据一致')
+    }
+    if(id==='end'&&busy.stop)return finish('已安全停止','写入已校验，保持停机。','warn');
+    if(id==='end'&&kind==='debug'){
+      busy=null;add('调试已启动','停在 main · 已写入一次 · 从 ELF 加载符号','ok','OpenOCD → GDB → Cortex-Debug\n本页仅演示状态转换');return pause('main',p.empty?5:8,0);
+    }
+    if(id==='end')add('下载成功',p.run===false?'校验后保持暂停':'校验后复位运行');
+    if(++pos<steps.length)tick();else{busy=null;render()}
+  },id==='write'?1350:id==='build'?680:420)
+ }
+ tick()
+}
+document.addEventListener('click',ev=>{
+ const b=ev.target.closest('button[data-a]');if(!b||b.disabled)return;
+ const [a,x]=b.dataset.a.split(':');
+ if(a==='theme'){document.body.classList.toggle('light');return}
+ if(a==='reset'){clearTimeout(jobTimer);$('toast').hidden=true;initial();render();return}
+ if(a==='stop')return stop();
+ if(a==='clear'){logs=[];right();return}
+ if(a==='logs'){$('logs').focus();return}
+ if(a==='bp'){let k=file+':'+x;if(bps.has(k))bps.delete(k);else bps.add(k);render();return}
+ if(dbg&&['step','into','out','debug'].includes(a))return next(a);
+ if(busy||dbg)return;
+ if(a==='go'&&x===view)return;
+ if(a==='go'){
+   if(x==='official'&&cur().pending){startFlow('edit',cur().arm,cur().name,cur().part);flow.stage=2;return render()}
+   if(x==='official')return startFlow('edit',cur().arm,cur().name,cur().part);
+   if(x==='env')resourceTab=cur().arm?'arm':'stc';
+   if(x==='new'){selectedBoard=cur().arm?'f1':cur().stc32?'s32':'stc';route='tool';boardPart=cur().stc32?cur().part:parts[0]}
+   if(x==='import')impTab=cur().stc32?'s32':'f1';
+   return navigate(x)
+ }
+ if(a==='macro'){cur().noMacro=!cur().noMacro;cur().built=false}
+ if(a==='sample'){
+   const arm=impTab==='f1';let name=arm?'Motor':'led';
+   if(projects.some(p=>p.name===name))return toast('该示例已导入，请切换到已有工程');
+   return startFlow('import',arm,name,arm?base[0].part:parts[0])
+ }
+ if(a==='launch')flow.stage=1;
+ if(a==='inspect'){flow.stage=2;if(flow.mode==='edit')cur().pending=true}
+ if(a==='sync'){
+   if(flow.mode==='edit'&&!flow.choice)return;
+   if(flow.mode!=='edit'){
+     projects.push({...base[flow.a?0:2],name:flow.name,part:flow.part,short:flow.a?'F103RC':flow.part.slice(5),empty:true});
+     idx=projects.length-1;
+   }
+   Object.assign(cur(),{binding:flow.binding,pending:false,built:false,noMacro:false});
+   draft='';switchTo(idx);add('模拟同步完成',flow.binding+' · 已刷新索引，需重新编译'+(flow.choice==='local'?' · 保留本地修改':''));render();return
+ }
+ if(a==='file'){file=x;return navigate('edit')}
+ if(a==='swd'){projTab='probe';return navigate('settings')}
+ if(['check','build','debug','flash'].includes(a))return run(a);
+ if(a==='set')projTab=x;
+ if(a==='board'){selectedBoard=x;route='tool'}
+ if(a==='imp')impTab=x;
+ if(a==='res')resourceTab=x;
+ if(a==='create'){
+   const name=$('draft').value.trim();
+   if(!/^[A-Za-z_][A-Za-z_\d-]{0,41}$/.test(name)){toast('演示目标名请使用字母、数字、下划线或短横线，首字符不能为数字或短横线');return}
+   if(projects.some(p=>p.name.toLowerCase()===name.toLowerCase())){toast('工程名已存在，请换一个名称');return}
+   const arm=selectedBoard==='f1',s=selectedBoard==='s32',part=arm?base[0].part:s?boardPart:base[1].part;
+   if((arm||s)&&route==='tool')return startFlow('new',arm,name,part);
+   const p={...base[arm?0:s?2:1],name,part,empty:true,built:false,binding:''};draft='';if(arm)p.kind=framework;if(s)p.short=part.slice(5);projects.push(p);return switchTo(projects.length-1)
+ }
+ if(a==='missing'){ready=false;add('缺少调试组件','仅影响 STM32 下载和调试。','warn')}
+ if(a==='deploy'||a==='local'){ready=true;add('模拟环境已就绪',a==='local'?'本地清单校验通过':'依赖检查完成');toast('演示完成，未下载或安装任何文件')}
+ if(a==='serial'||a==='gen'||a==='module'){toast({serial:'复用 2.19.0 串口助手，本页不访问串口。',gen:'沿用 STC8 七类外设生成器，本页不生成代码。',module:'沿用现有成对创建 .c / .h 的操作，本页不写磁盘。'}[a]);return}
+ render()
+});
+document.addEventListener('input',ev=>{if(ev.target.id==='draft')draft=ev.target.value;const k=ev.target.dataset.k;if(['freq','duration'].includes(k)){cur()[k]=ev.target.value;$('cycles').textContent=cycles(cur())}});
+document.addEventListener('change',ev=>{
+ const el=ev.target,k=el.dataset.k;if(!k||el.disabled)return;
+ const val=el.type==='checkbox'?el.checked:el.value;
+ if(k==='project')return switchTo(Number(val));
+ if(k==='route')route=val;
+ else if(k==='part')boardPart=val;
+ else if(k==='choice')flow.choice=val;
+ else if(k==='freq'||k==='duration')return;
+ else if(k==='framework')framework=val;
+ else if(k==='fail')fail=val;
+ else{
+   const p=cur();p[k]=val;
+   if(k==='debug')p.opt=val==='Debug'?'Og':'Os';
+   if(['opt','debug','accel'].includes(k))p.built=false;
+   if(k==='reset'&&val==='硬件复位')toast('硬件复位需要连接 NRST');
+ }
+ render();
+});
+document.addEventListener('keydown',ev=>{
+ if(ev.target.matches('input,select,textarea')||ev.altKey||ev.metaKey)return;
+ const a=({F5:ev.shiftKey?'stop':'debug',F7:ev.ctrlKey?'flash':'build',F10:'step',F11:ev.shiftKey?'out':'into'})[ev.key];
+ if(!a||(!dbg&&['step','into','out'].includes(a)))return;
+ ev.preventDefault();if(ev.repeat)return;
+ if(a==='stop')stop();else if(dbg){if(a!=='build'&&a!=='flash')next(a)}else run(a);
+});
+initial();render();
+</script>
+</body></html>

@@ -54,7 +54,10 @@ function scan(text,cancel){
       directive={op:name?.s||'',tokens:[]};
       if(name?.s==='include'){
         const inc=/^\s*([<"])([^">]+)[">]/.exec(raw.slice(name.x+name.s.length));
-        if(inc)includes.push([inc[2],inc[1]==='"']);
+        if(inc){
+          directive.include=inc[2];
+          includes.push([inc[2],inc[1]==='"']);
+        }
       }
       items.push(directive);
       tokens.splice(0,2);
@@ -67,7 +70,7 @@ function scan(text,cancel){
   return {items,includes};
 }
 
-function analyze(parsed,seed,emit,cancel){
+function analyze(parsed,seed,emit,cancel,visible,declare){
   // Header passes collect exports into the shared seed. The source buffer
   // gets a private copy so its own macros/locals cannot survive an edit.
   const globals=emit?new Map(seed):(seed||new Map());
@@ -94,7 +97,7 @@ function analyze(parsed,seed,emit,cancel){
     if(define||op==='undef'||op==='ifdef'||op==='ifndef'){
       if(!ident.test(name.s))return;
       mark(name,'macro');i++;
-      if(define)globals.set(name.s,'macro');
+      if(define){globals.set(name.s,'macro');declare?.(name,'macro');}
       if(op==='undef')globals.delete(name.s);
       if(define&&a[1]?.s==='('&&name.line===a[1].line&&a[1].x===name.x+name.s.length){
         for(i=2;i<a.length&&a[i].s!==')';i++)if(ident.test(a[i].s)){
@@ -162,7 +165,20 @@ function analyze(parsed,seed,emit,cancel){
     if(!ident.test(s))continue;
     if(last==='.'||last==='->'){mark(t,'property');continue;}
     if(!reserved(s)&&(last==='goto'||next===':'&&[';','{','}'].includes(last))){mark(t,'label');continue;}
+    if(scope.kind==='file'&&!scope.decl?.want&&next==='('&&/^(?:STC_ISR(?:_USING)?|(?:STC_)?SBIT(?:_ADDR)?)$/.test(s)&&
+       items[i+3]?.s===','&&ident.test(items[i+2]?.s||'')){
+      const name=items[i+2],kind=s.startsWith('STC_ISR')?'function':globalVar;
+      globals.set(name.s,kind);declare?.(name,kind);mark(t,'macro');continue;
+    }
     const known=lookup(s);
+    // A detached buffer may not have loaded stc_compat.h yet. Distinguish
+    // attributes after an object or parameter list from real function names.
+    if(scope.kind==='file'&&scope.decl?.want===false&&next==='('&&(s==='AT'||s==='STC_AT')){
+      mark(t,'macro');continue;
+    }
+    if(scope.kind==='file'&&scope.params&&last===')'&&next==='('&&(s==='INTERRUPT'||s==='USING'||s==='STC_USING')){
+      mark(t,'macro');continue;
+    }
     if(known==='macro'){mark(t,'macro');continue;}
     if(w==='typedef'){scope.decl={alias:true,want:true};continue;}
     if(['struct','union','enum'].includes(w)){
@@ -175,7 +191,7 @@ function analyze(parsed,seed,emit,cancel){
     if(qualifier.has(w))continue;
     if(keyword.has(w)){if(w==='for')pendingFor=true;continue;}
     if(scope.kind==='enum'&&!scope.value){
-      scope.value=true;stack.at(-1).names.set(s,'enumMember');mark(t,'enumMember');continue;
+      scope.value=true;stack.at(-1).names.set(s,'enumMember');mark(t,'enumMember');declare?.(t,'enumMember');continue;
     }
     if(known==='type'||!known&&stdType.test(s)){
       mark(t,'type');scope.decl??={want:true};continue;
@@ -186,10 +202,34 @@ function analyze(parsed,seed,emit,cancel){
       const kind=scope.decl.pointerKind||(scope.decl.alias?'type':scope.kind==='record'?'property':scope.kind==='args'?'parameter':
         fn?'function':scope.kind==='file'?globalVar:localVar);
       if(fn)scope.signature=true;
-      scope.names.set(s,kind);mark(t,kind);continue;
+      scope.names.set(s,kind);mark(t,kind);declare?.(t,kind);continue;
     }
     mark(t,known||(next==='('?'function':undefined));
   }
+  if(visible)for(const part of [...stack,scope]){
+    if(part.kind==='record')continue;
+    for(const [name,kind] of part.names)visible.set(name,kind);
+    if(part.forNames)for(const [name,kind] of part.forNames)visible.set(name,kind);
+  }
   return globals;
 }
-module.exports={scan,analyze,types,modifiers};
+function visibleAt(prefix,cancel){
+  const parsed=scan(prefix,cancel),visible=new Map();
+  if(parsed)analyze(parsed,undefined,undefined,cancel,visible);
+  return visible;
+}
+function suggestions(word,names){
+  if(!/^[A-Za-z_]\w{2,63}$/.test(word))return [];
+  const a=word.toLowerCase(),list=[];
+  for(const name of names){
+    if(name===word||Math.abs(word.length-name.length)>1)continue;
+    const b=name.toLowerCase();
+    let i=0;
+    while(i<a.length&&a[i]===b[i])i++;
+    if(a===b||a.length===b.length&&(a.slice(i+1)===b.slice(i+1)||
+        a[i]===b[i+1]&&a[i+1]===b[i]&&a.slice(i+2)===b.slice(i+2))||
+        a.length!==b.length&&a.slice(i+Number(a.length>b.length))===b.slice(i+Number(b.length>a.length)))list.push(name);
+  }
+  return list.sort((x,y)=>Number(y.toLowerCase()===a)-Number(x.toLowerCase()===a)).slice(0,5);
+}
+module.exports={scan,analyze,types,modifiers,visibleAt,suggestions};

@@ -7,10 +7,11 @@ function parse(text){
   for(const block of text.split(/^\[编译并下载\]  /m).slice(1)){
     const end=/^\[\d+(?:\.\d+)? s\] (下载完成|编译并下载失败|已停止|已取消|编译并下载已停止).*$/m.exec(block);
     const s=end?block.slice(0,end.index+end[0].length):block;
-    const method=/^串口  COM\d+|^传输方式\s*: 串口|等待 COM\d+ 握手/m.test(s)?'串口':
+    const method=/^串口  COM\d+|^传输方式\s*: 串口|等待 COM\d+ 握手|COM\d+ 已就绪/m.test(s)?'串口':
       /^USB HID  |^传输方式\s*: USB|等待 USB Writer/m.test(s)?'USB':
       /本机 Link1D HID|SWD \d+ kHz|等待 Link1D/.test(s)?'SWD':'前置检查';
     const target=s.match(/\b(?:STC8A8K64D4|STC32F12K54|STC32G12K128|STC32G144K246)\b/)?.[0]||'未识别型号';
+    const handshake=require('./uart-diagnostics').handshake(s);
     const success=end?.[1]==='下载完成';
     let reason='未完成或已停止';
     if(success)reason='成功';
@@ -23,6 +24,8 @@ function parse(text){
       else if(/^\[5\/7\]/m.test(s))reason='写程序';
       else if(/^\[4\/7\]/m.test(s))reason='擦除';
       else if(/^\[3\/7\]/m.test(s))reason='准备编程';
+      else if(handshake)reason=handshake.reason;
+      else if(/result=parity_error/.test(s))reason='串口校验位配置';
       else if(/STC_UART phase=2|第二轮无响应/.test(s))reason='第二轮校准或切速';
       else if(/第一轮无响应|STC_UART phase=1 attempt=2 result=no_reply/.test(s))reason='首轮校准零应答';
       else if(/^\[2\/7\]/m.test(s))reason='时钟校准或切速';
@@ -47,7 +50,7 @@ async function recent(logPath){
         for(const folder of await directories(host,/^output_logging_\d{8}T\d{6}$/)){
           const names=await fs.readdir(folder,{withFileTypes:true}).catch(()=>[]);
           for(const n of names){
-            if(!n.isFile()||!/^\d+-STC助手\.log$/i.test(n.name))continue;
+            if(!n.isFile()||!/^\d+-(?:STC助手|单片机开发助手)\.log$/i.test(n.name))continue;
             let fh;
             try{
               fh=await fs.open(path.join(folder,n.name),'r');

@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "name": "心跳与串口协议",
+  "serial": { "port": "COM3", "baud": 230400 },
+  "cases": [
+    {
+      "name": "检查主循环",
+      "runMs": 500,
+      "changed": ["ticks"],
+      "assert": [{ "expr": "ticks", "op": ">", "value": 0 }]
+    },
+    {
+      "name": "在线查询",
+      "runMs": 1200,
+      "serial": {
+        "send": "PING", "eol": "crlf", "timeoutMs": 900, "until": "\r\n",
+        "expect": { "equals": "PONG\r\n" }
+      }
+    },
+    {
+      "name": "检查函数调用",
+      "steps": [{
+        "points": [{ "id": "heartbeat", "function": "tick" }],
+        "timeoutMs": 2000,
+        "capture": ["ticks"]
+      }]
+    }
+  ]
+}

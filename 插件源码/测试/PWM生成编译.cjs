@@ -1,4 +1,5 @@
-const fs=require('fs'),path=require('path'),assert=require('assert/strict'),mod=m=>require(path.join(path.resolve(__dirname,'..'),m)),cc=mod('compiler'),p=mod('project'),dist=mod('distribution');
+const fs=require('fs'),path=require('path'),assert=require('assert/strict'),mod=m=>require(path.join(path.resolve(__dirname,'..'),m)),cc=mod('compiler'),p=mod('project');
+const {compiler,addModule}=require('./生成测试工具.cjs');
 const g=mod('peripherals')(mod('peripheral-base'),mod('oled-font.json'),mod('generator')),root=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'stc-pwm-'));
 function vec(hex,v){
  for(let line of hex.trim().split(/\r?\n/)){
@@ -6,7 +7,7 @@ function vec(hex,v){
  if(!b[3]&&i>=0&&i<b[0])return b[4+i];}
 }
 (async()=>{
- const cli=await dist.deploy(root,dist.readArchive(fs.readFileSync(path.join(path.resolve(__dirname,'..'),'offline',dist.nameFor(dist.pinned.version))),dist.pinned.version));
+ const cli=await compiler(root);
  console.log('START',root);let fail=0,pass=0;
  for(const target of g.targets){
  const a={target,hz:36000000,ea:false,file:'c'};
@@ -36,7 +37,7 @@ function vec(hex,v){
  if(c.format==='example')fs.writeFileSync(main,x.code);
  if(c.format==='snippet')fs.writeFileSync(main,x.inc+x.globals+'\n'+x.code+x.main);
  if(c.format==='module'){
- for(const [name,content] of Object.entries(x.files))if(name!=='main.c')fs.writeFileSync(path.join(dir,'drivers',name),content);
+ addModule(dir,x.files);
  fs.writeFileSync(main,x.files['main.c']);
  }
  try{

@@ -3,8 +3,20 @@
 // source files, global settings, or the real compiler's header search path.
 const v=require('vscode'),path=require('node:path'),fs=require('node:fs/promises');
 const p=require('./project'),standard=require('./standard');
-const defines=['bit=unsigned char','sbit=unsigned char','sfr=volatile unsigned char','sfr16=volatile unsigned short','sfr32=volatile unsigned long',
- 'data=','bdata=','idata=','pdata=','xdata=','edata=','code=const','near=','far=','huge=','reentrant='];
+const legacyProvider='mcu-classroom.stc-classroom';
+// Only repair a stale selection in this project's own settings.json.
+// A .code-workspace selection may also apply to unrelated folders.
+function canSelectProvider(config,multi){
+  const key='default.configurationProvider',selected=config.inspect(key);
+  if(!selected||config.get('intelliSenseEngine')==='disabled'||
+     [config.get('default.compileCommands')].flat().some(Boolean))return false;
+  const active=config.get(key);
+  const local=multi?selected.workspaceFolderValue:selected.workspaceValue;
+  if(local===legacyProvider&&active===legacyProvider)return !v.extensions.getExtension(legacyProvider);
+  return selected.workspaceFolderValue===undefined&&selected.workspaceValue===undefined&&
+    selected.globalValue===undefined&&!active;
+}
+const {editorDefines}=require('./stc-compat');
 function view(text){
   return '#pragma once\n'+text.replace(/^\s*(sfr32|sfr16|sfr|sbit)\s+(\w+)\s*=\s*([^;\r\n]+);/gm,(_,kind,name,address)=>
     'extern volatile '+(kind==='sfr32'?'unsigned long':kind==='sfr16'?'unsigned short':'unsigned char')+' '+name+'; /* '+kind+' '+address+' */');
@@ -34,7 +46,7 @@ function create(ctx,locate){
         if(token?.isCancellationRequested)break;
         const f=await folder(uri);
         if(!f)continue;
-        const cfg={includePath:includes(f),defines:defines.concat(defines.map(x=>'__'+x)),
+        const cfg={includePath:includes(f),defines:editorDefines(f.cfg.chip),
           compilerPath:'',intelliSenseMode:'windows-msvc-x86',standard:'c11',forcedInclude:[]};
         supplied.add(p.key(uri.fsPath));
         items.push({uri,configuration:cfg});
@@ -57,23 +69,17 @@ function create(ctx,locate){
   async function configure(){
     for(const {uri} of v.workspace.workspaceFolders||[]){
       if(closed||uri.scheme!=='file'||examined.has(uri.fsPath)||!v.workspace.isTrusted)continue;
-      if(!require('./upgrade').options(v.workspace,uri).get('autoConfigureCpp',true))continue;
+      if(!v.workspace.getConfiguration('stcAssistant',uri).get('autoConfigureCpp',true))continue;
       const root=await folder(uri);
       if(!root||p.key(root.dir)!==p.key(uri.fsPath))continue;
-      const config=v.workspace.getConfiguration('C_Cpp',uri);
-      const selected=config.inspect('default.configurationProvider');
-      if(!selected||config.get('intelliSenseEngine')==='disabled'||
-         [config.get('default.compileCommands')].flat().some(Boolean))continue;
-      const active=config.get('default.configurationProvider');
-      const old=active===require('./upgrade').legacyId;
-      if(!old&&(selected.workspaceFolderValue!==undefined||selected.workspaceValue!==undefined||
-         selected.globalValue!==undefined||active))continue;
       const settings=path.join(uri.fsPath,'.vscode');
       const stat=async f=>fs.lstat(f).catch(e=>{if(e.code!=='ENOENT')throw e;});
       const homeStat=await stat(settings),file=path.join(settings,'settings.json');
       if(homeStat&&!homeStat.isDirectory()||await stat(path.join(settings,'c_cpp_properties.json'))||
           (await stat(file))?.isSymbolicLink()||v.workspace.textDocuments.some(d=>d.isDirty&&p.key(d.fileName)===p.key(file)))continue;
       if(closed||!v.workspace.isTrusted)return;
+      const config=v.workspace.getConfiguration('C_Cpp',uri);
+      if(!canSelectProvider(config,!!v.workspace.workspaceFile))continue;
       examined.add(uri.fsPath);
       const target=v.workspace.workspaceFile?v.ConfigurationTarget.WorkspaceFolder:v.ConfigurationTarget.Workspace;
       await config.update('default.configurationProvider',provider.extensionId,target);
@@ -123,7 +129,7 @@ function create(ctx,locate){
     if(!extension||closed||supplied.has(p.key(doc.fileName)))return false;
     const root=v.workspace.getWorkspaceFolder(doc.uri)?.uri;
     if(!root||root.scheme!=='file'||p.key(root.fsPath)===p.key(dir))return false;
-    if(!require('./upgrade').options(v.workspace,doc.uri).get('autoConfigureCpp',true))return false;
+    if(!v.workspace.getConfiguration('stcAssistant',doc.uri).get('autoConfigureCpp',true))return false;
     const c=v.workspace.getConfiguration('C_Cpp',doc.uri);
     // Desktop C/C++ headers in user settings do not configure an STC
     // subproject. Honor include paths explicitly set by this workspace.
@@ -135,5 +141,4 @@ function create(ctx,locate){
   }
   return {start,installed:!!extension,handles,nestedDialect};
 }
-module.exports={create,view};
-
+module.exports={create,view,canSelectProvider};

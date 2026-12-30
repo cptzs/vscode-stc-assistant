@@ -75,7 +75,7 @@ window.addEventListener('message',({data})=>{
 inspect();
 </script></body></html>`;
 }
-function attach(ctx,tools,ui,output,after,refresh=()=>{}){
+function attach(ctx,tools,ui,output,after,refresh=()=>{},firstRun){
   const home=ctx.globalStorageUri.fsPath,seen='stcAssistant.setupShown';
   let panel,checking,disposed=false,state={},opened=false;
   function update(rows){
@@ -107,7 +107,7 @@ function attach(ctx,tools,ui,output,after,refresh=()=>{}){
       if(message?.action==='stop'){step?.stop();return;}
       if(running)return;
       if(message?.action==='check')return inspect();
-      if(message?.action==='create'&&ready)return v.commands.executeCommand('stcAssistant.newProject');
+      if(message?.action==='create'&&ready)return v.commands.executeCommand('mcuAssistant.newProject');
       if(message?.action!=='deploy'||message.consent!==true||!state.needed)return;
       running=true;serial++;
       let error;
@@ -119,7 +119,7 @@ function attach(ctx,tools,ui,output,after,refresh=()=>{}){
           after();
           return true;
         });
-      }catch(e){error=e.code==='STC_STOP'?'已停止部署。':e.message;output.appendLine(error);}
+      }catch(e){error=e.code==='MCU_STOP'?'已停止部署。':e.message;output.appendLine(error);}
       finally{step=undefined;running=false;await inspect(error);}
     });
     p.webview.html=html(crypto.randomBytes(18).toString('hex'));
@@ -127,15 +127,17 @@ function attach(ctx,tools,ui,output,after,refresh=()=>{}){
   async function suggest(){
     if(disposed||panel||!v.workspace.isTrusted||state.needed!==undefined)return;
     if(checking)return checking;
-    checking=resources.check(home,tools).then(({rows})=>{
+    checking=resources.check(home,tools).then(async({rows})=>{
       if(disposed||panel||opened||!v.workspace.isTrusted)return;
       update(rows);
-      if(state.needed&&!ctx.globalState.get(seen,false)&&!ui.busy())open();
+      if(state.needed&&!ctx.globalState.get(seen,false)&&!ui.busy()){
+        if(firstRun){await ctx.globalState.update(seen,true);firstRun();}else open();
+      }
     }).finally(()=>{checking=undefined;});
     return checking;
   }
   ctx.subscriptions.push({dispose(){disposed=true;panel?.dispose();}});
-  return {open,suggest,get state(){return state;}};
+  return {open,suggest,update,get state(){return state;}};
 
 }
 module.exports={attach,html};

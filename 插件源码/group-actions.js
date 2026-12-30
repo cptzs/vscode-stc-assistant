@@ -2,7 +2,7 @@
 // Private tree transfer. File contents and paths never come from an external drop.
 const v=require('vscode'),p=require('./project'),path=require('node:path'),crypto=require('node:crypto');
 const tree=require('./tree-actions'),it=require('./project-items');
-const mime='application/vnd.stcassistant.groupfiles';
+const mime='application/vnd.mcuassistant.project-files';
 const allowed=n=>['stcSource','stcLibrary'].includes(n?.contextValue)&&n.resourceUri?.scheme==='file';
 const relative=n=>p.safe(p.slash(path.relative(n.projectDir,n.resourceUri.fsPath)));
 const same=(a,b)=>!!a&&!!b&&p.key(a)===p.key(b);

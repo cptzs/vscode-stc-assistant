@@ -29,7 +29,7 @@ function start(){
 }
 async function run(){
   assert(pkg.activationEvents.includes('onStartupFinished'));
-  assert(pkg.contributes.menus['view/title'].some(m=>m.command==='stcAssistant.resources'&&m.when==='view == stcAssistant.toolbar'));
+  assert(pkg.contributes.menus['view/title'].some(m=>m.command==='stcAssistant.resources'&&m.when==='view == mcuAssistant.toolbar'));
   const setup=start();
   await setup.suggest();setup.open();assert.equal(checks,0);assert.equal(panels.length,0);
   host.workspace.isTrusted=true;
@@ -43,7 +43,7 @@ async function run(){
   const again=start();await again.suggest();assert.equal(panels.length,1);assert(again.state.needed);
   again.open();const retry=panels[1];await retry.send({action:'check'});
   await retry.send({action:'deploy',consent:true});assert.equal(deploys,1);assert(!again.state.needed);
-  await retry.send({action:'create'});assert.deepEqual(calls,['stcAssistant.newProject']);
+  await retry.send({action:'create'});assert.deepEqual(calls,['mcuAssistant.newProject']);
   settings.clear();const ready=start();await ready.suggest();assert.equal(panels.length,2);assert.equal(ready.state.version,'0.93');
 
   const snap={config:{sources:['main.c']},files:[{path:'main.c',content:'#include <STC8A8K64D4.H>\nvoid main(void){\n q=n/0;\n}'}]};

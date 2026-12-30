@@ -18,89 +18,71 @@ async function save(dir,step){
   }
   for(const doc of list){step?.check();if(!await doc.save())throw Error('保存失败  '+doc.fileName);}
 }
+const titles={deployResources:'部署官方资源',install:'编译器管理',update:'离线更新编译器',devices:'检测串口与 USB',provision:'初始化下载模式',inspectBoard:'读取硬件参数',debug:'Link1D 源码调试',probeBoard:'Link1D 识别芯片',buildLib:'生成静态库'};
+const finished={deployResources:'官方资源已就绪',install:'编译器已就绪',update:'编译器已就绪',devices:'设备列表已更新',provision:'串口写入完成，请重新上电验证',inspectBoard:'硬件参数已读取',probeBoard:'芯片识别完成',buildLib:'已生成静态库'};
 async function activate(ctx){
-  const upgrade=require('./upgrade');
-  if(v.extensions.getExtension(upgrade.legacyId)){
-    void window.showWarningMessage('检测到旧版 STC助手。请先禁用 2.17.x 或更早版本并重新加载窗口，再使用新版。');
-    return;
-  }
   const isp=require('./isp-state');
-  const syncIsp=()=>isp.setPaused(upgrade.options(workspace).get('systemPortsOnly')===true);
+  const syncIsp=()=>isp.setPaused(workspace.getConfiguration('stcAssistant').get('systemPortsOnly')===true);
   syncIsp();
   ctx.subscriptions.push(workspace.onDidChangeConfiguration(e=>{
-    if(e.affectsConfiguration('stcAssistant.systemPortsOnly')||e.affectsConfiguration('stcClass.systemPortsOnly'))syncIsp();
+    if(e.affectsConfiguration('stcAssistant.systemPortsOnly'))syncIsp();
   }));
-  const output=require('./messages').create(ctx);
-  if(workspace.isTrusted){
-    try{
-      const count=await upgrade.migrate(ctx.globalStorageUri);
-      if(count)output.appendLine('已从旧版校验并复制 '+count+' 个本地资源文件。');
-    }catch(err){output.appendLine('迁移未完成，请检查官方资源。'+(err.code||''));}
-  }
-  const ui=require('./display').display(ctx,output);
-  const status=window.createStatusBarItem(v.StatusBarAlignment.Left,65);
-  status.text='$(tools) STC助手  F7';status.command='stcAssistant.build';status.tooltip='保存当前工程并编译 HEX';
-  ctx.subscriptions.push(status);
-  let dirs=[],refresh=()=>{},disposed=false,rescanTimer,activeToken=0;
+  const core=await v.extensions.getExtension('lidranger.mcu-assistant')?.activate();
+  if(core?.api!==2)throw Error('请安装配套版本的单片机开发助手。');
+  const output={...core.output};
+  const {toolbar,serial,refresh,active,scan}=core;
+  const ui=core.ui.scope({titles,finished:{...finished,build:'已生成 HEX'},
+    device:{inspectBoard:'STC-USB-Link1D',probeBoard:'STC-USB-Link1D'},debugEnd:'调试已结束，断点已清除，CPU 已恢复运行'});
+  let dirs=[],disposed=false;
+  const handlers=new Map();
   const tools=require('./toolchain').create(ctx,output,()=>refresh());
   const support=language.attach(ctx,tools,output,locate);
   const resources=require('./resource-panel').attach(ctx,tools,ui,output,()=>{
     support.resourcesChanged();refresh();
-  },()=>refresh());
-  const toolbar=require('./toolbar').attach(ctx,tools,()=>dirs,output,ui,resources);
-  ui.onChange(toolbar.update);
-  let files=()=>{};
-  refresh=()=>{if(!disposed){files();toolbar.update();}};
-  async function active(editorChanged=false){
-    const token=++activeToken;
-    const uri=window.activeTextEditor?.document.uri;
-    const dir=await locate(uri);
-    if(disposed||token!==activeToken)return;
-    if(dir&&(editorChanged||!toolbar.current()))toolbar.select(dir);
-    const ok=!!dir&&/\.[ch]$|[\\/]stc\.json$/i.test(uri.fsPath);
-    await commands.executeCommand('setContext','stcAssistant.active',ok);
-    const canDebug=ok&&await project.config(dir).then(c=>require('./layout').supported(c.target),()=>false);
-    if(disposed||token!==activeToken)return;
-    await commands.executeCommand('setContext','stcAssistant.canDebug',canDebug);
-    if(ok)status.show();else status.hide();
-    if(token===activeToken&&!disposed)await ui.view(ok?dir:undefined);
-  }
-  async function scan(){
-    if(!workspace.isTrusted||disposed)return;
-    const matches=await workspace.findFiles('**/stc.json','{**/node_modules/**,**/.git/**,**/build/**,**/out/**}');
-    if(disposed)return;
-    dirs=[...new Set(matches.filter(u=>u.scheme==='file').map(u=>path.dirname(u.fsPath)))].sort();
-    refresh();output.select(toolbar.current(),true);
-    await commands.executeCommand('setContext','stcAssistant.hasProject',dirs.length>0);
-    await active();
-    if(dirs.length){
-      support.backend();
-      await tools.start();
-      if(!disposed&&tools.status.current)await syncHeaders();
-      if(!disposed)support.recheck();
+  },()=>refresh(),()=>core.environment('stc',['stc']));
+  const provider={
+    api:2,id:'stc',extensionId:ctx.extension.id,commands:{generateCode:'stcAssistant.generateCode',newModule:'stcAssistant.newModule'},version:ctx.extension.packageJSON.version,label:'STC助手',detail:'STC8 / STC32 · STC CLI · Link1D',
+    importLabel:'STC IDE / AiCube',
+    inspectProject:dir=>require('./stc-project-service').entry(dir),
+    manifest:'stc.json',pattern:'**/{stc.json,*.[cChH],*.[lL][iI][bB]}',dirs:()=>dirs,
+    isEditor:uri=>/\.[ch]$|[\\/]stc\.json$/i.test(uri.fsPath),
+    canDebug:dir=>project.config(dir).then(c=>require('./swd').supported(c.target),()=>false),
+    describe:require('./stc-toolbar').describe,port:require('./stc-toolbar').port,
+    toolbar:(info,dir)=>require('./stc-toolbar').state(tools,resources,info,dir),
+    environment:require('./stc-environment').create(ctx.globalStorageUri.fsPath,tools,rows=>{resources.update(rows);support.resourcesChanged();refresh();}),
+    resources:()=>resources.open(),suggest:()=>resources.suggest(),
+    overview:(post,visible)=>require('./overview').create(ctx,post,visible),
+    root:require('./navigation').projectRow,
+    async scan(){
+      const matches=await workspace.findFiles('**/stc.json','{**/node_modules/**,**/.git/**,**/build/**,**/out/**}');
+      dirs=[...new Set(matches.filter(u=>u.scheme==='file').map(u=>path.dirname(u.fsPath)))].sort();
+    },
+    async afterScan(){
+      if(disposed)return;
+      if(dirs.length){
+        support.backend();await tools.start();
+        if(!disposed&&tools.status.current)await syncHeaders();
+        if(!disposed)support.recheck();
+      }
+      if(!disposed&&(dirs.length||!workspace.workspaceFolders?.length))await resources.suggest();
+    },
+    busy:()=>projectManager.busy(),
+    async run(name,dir,arg,...args){
+      const fn=handlers.get(name);
+      if(!fn)throw Error('当前 STC 工程不支持此操作。');
+      if(name==='manage')args=[arg];
+      return ui.run(name,dir,step=>step?fn(dir,step,...args):fn(dir,...args));
     }
-    // Empty windows can set up before creating a project. Leave unrelated
-    // workspaces alone until the user explicitly opens the STC toolbar.
-    if(!disposed&&(dirs.length||!workspace.workspaceFolders?.length))
-      void resources.suggest().catch(e=>output.appendLine(e.message));
-  }
-  function update(){
-    clearTimeout(rescanTimer);
-    rescanTimer=setTimeout(()=>scan().catch(e=>output.appendLine(e.message)),300);
-  }
-  // First launch may be in Restricted Mode. Resume the normal project scan only after trust is granted.
-  ctx.subscriptions.push(workspace.onDidGrantWorkspaceTrust(update));
+  };
+  ctx.subscriptions.push(core.registerPlatform(provider),{dispose(){disposed=true;}});
+  const model=core.output.overview.modelFor(provider.id);
+  Object.assign(output,{bindQuick:model.bindQuick,downloaded:model.downloaded,swdResult:model.swdResult});
   const downloadWatcher=workspace.createFileSystemWatcher('**/stc.download.json');
   const outputs=workspace.createFileSystemWatcher('**/build/{*.hex,*.lib,stc.debug.json}');
-  ctx.subscriptions.push(outputs,outputs.onDidCreate(files),outputs.onDidDelete(files));
+  ctx.subscriptions.push(outputs,outputs.onDidCreate(refresh),outputs.onDidDelete(refresh));
   ctx.subscriptions.push(isp.onChange(()=>{if(!disposed)toolbar.update();}));
   const downloadChanged=()=>{refresh();output.select(toolbar.current(),true);void active();};
   ctx.subscriptions.push(downloadWatcher,downloadWatcher.onDidChange(downloadChanged),downloadWatcher.onDidCreate(downloadChanged),downloadWatcher.onDidDelete(downloadChanged));
-  const watcher=workspace.createFileSystemWatcher('**/{stc.json,*.[cChH],*.[lL][iI][bB]}');
-  ctx.subscriptions.push(watcher,watcher.onDidCreate(update),watcher.onDidDelete(update),
-    watcher.onDidChange(u=>{if(path.basename(u.fsPath)==='stc.json')update();}),
-    workspace.onDidChangeWorkspaceFolders(update),window.onDidChangeActiveTextEditor(()=>active(true)),
-    {dispose(){disposed=true;clearTimeout(rescanTimer);}});
   async function choose(arg){
     const uri=arg?.uri??arg?.resourceUri??arg??window.activeTextEditor?.document.uri;
     const dir=await locate(uri);
@@ -110,13 +92,16 @@ async function activate(ctx){
     return window.showQuickPick(dirs,{title:'选择 STC 工程'});
   }
   function register(name,handler,needProject=true){
+    if(['build','check','manage','flash','debug','downloadMode','newProject','import'].includes(name)){
+      handlers.set(name,handler);return;
+    }
     ctx.subscriptions.push(commands.registerCommand('stcAssistant.'+name,async(arg,...args)=>{
       if(!workspace.isTrusted)return;
       try{
-        const dir=name==='manage'&&!arg&&toolbar.current()?toolbar.current():needProject?await choose(arg):undefined;
-        if(projectManager.busy()&&['check','build','flash','linkDebug','export','buildLib','newModule','newProject','import','provision'].includes(name))
+        const dir=needProject?await choose(arg):undefined;
+        if(dir&&!dirs.includes(dir))throw Error('请选择 STC 工程。');
+        if(projectManager.busy()&&['check','build','flash','debug','export','buildLib','newModule','newProject','import','provision'].includes(name))
           throw Error('工程管理正在保存，请稍后重试。');
-        if(name==='manage')args=[arg];
         if(needProject&&!dir)return;
         if(dir&&dirs.includes(dir)&&toolbar.current()!==dir)toolbar.select(dir);
         if(ui.busy()&&['downloadMode'].includes(name))throw Error('请等待当前任务结束后再切换下载接口。');
@@ -129,14 +114,12 @@ async function activate(ctx){
       }finally{refresh();if(!disposed&&['downloadMode','flash'].includes(name))void active();}
     }));
   }
-  const serial=require('./serial').attach(ctx,ui,output);
   require('./generator-host').attach(ctx,register,()=>toolbar.current(),toolbar.onDidSelectProject);
   register('downloadSummary',()=>require('./download-report').show(ctx),false);
-  register('serialMonitor',()=>serial.open(),false);
   const resync=()=>{refresh();support.recheck();};
   const projectManager=manager.attach(ctx,()=>dirs,ui,output,resync,toolbar.select,()=>tools.status.current);
   const dnd=require('./group-actions').attach(ctx,projectManager);
-  files=require('./navigation').tree(ctx,()=>dirs,toolbar.select,dnd);
+  provider.dnd=dnd;
   require('./tree-actions').attach(ctx,()=>dirs,{busy:()=>ui.busy()||projectManager.busy()},output,resync);
   const syncHeaders=require('./workflow').attach(ctx,output,register,async(dir,step)=>{
     step('保存工程文件');await save(dir,step);
@@ -148,7 +131,11 @@ async function activate(ctx){
     }
     step.check();
     return support.run(dir,true,true,true,step);
-  },ui,()=>{refresh();output.select(toolbar.current(),true);void active();},serial);
+  },ui,()=>{refresh();output.select(toolbar.current(),true);void active();},serial,async()=>{
+    const root=toolbar.current()||await locate(window.activeTextEditor?.document.uri);
+    const dir=dirs.includes(root)?root:(!root&&dirs.length===1?dirs[0]:undefined);
+    return dir?(await project.config(dir)).target:undefined;
+  });
   register('resources',()=>resources.open(),false);
   register('install',async(_,step)=>{const x=await tools.manage(step);support.recheck();return x?.version;},false);
   register('update',async(_,step)=>{const x=await tools.checkUpdates(step);support.recheck();return x?.version;},false);
@@ -176,6 +163,7 @@ async function activate(ctx){
       if(!cfg.sources.includes(name))window.showWarningMessage(name+' 未参与本次编译，请在工程管理中添加。');
     }
     const result=await support.run(dir,write,true,false,step);
+    if(write&&result?.target==='STC32F12K54')result.summary='兼容编译 · 已生成 HEX';
     if(result?.hex)output.appendLine('生成 HEX  '+result.hex+'  数据 '+result.bytes+' B');
     return result;
   });
@@ -199,7 +187,5 @@ async function activate(ctx){
       return result;
     }finally{libBusy.delete(dir);}
   });
-  upgrade.aliases(ctx,commands);
-  void scan().catch(e=>output.appendLine(e.message));
 }
 module.exports={activate};

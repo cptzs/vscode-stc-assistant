@@ -1,0 +1,105 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
+const {join}=path,cli=require('../mcu-cli'),router=require('../project-cli');
+const services={stc:require('../stc-cli'),stm:require('../stm-cli')};
+const fail=(exit,code,message)=>{throw Object.assign(Error(message),{exit,code});};
+async function test(){
+  const base=await fs.realpath(await fs.mkdtemp(join(os.tmpdir(),'mcu-project-')));
+  const run=async(dir,...args)=>{
+    const opts=cli.parse(['--project',dir,...args]);
+    const dest=router.destination(opts,fail)||await cli.project(dir);
+    return router.execute({opts,dir,ext:{storage:join(base,'registration'),tools:{}},fail},services[dest.key],dest.fresh);
+  };
+  const apply=async(dir,...args)=>{
+    const plan=await run(dir,...args);
+    assert(!plan.applied);assert.match(plan.planId,/^sha256:/);
+    const result=await run(dir,...args,'--apply',plan.planId);
+    assert(result.applied);return result;
+  };
+  const stc=join(base,'新工程 1'),stm=join(base,'新工程 2');
+  const first=await run(stc,'project','init','--part','STC8A8K64D4');
+  await assert.rejects(fs.stat(stc),{code:'ENOENT'});
+  await assert.rejects(run(stc,'project','init','--part','STC32F12K54','--apply',first.planId),{code:'STALE'});
+  await apply(stc,'project','init','--part','STC8A8K64D4');
+  assert.equal(await fs.readFile(join(stc,'stc_compat.h'),'utf8'),require('../stc-compat').header);
+  assert.equal(await fs.readFile(join(stc,'main.c'),'utf8'),require('../templates').main('STC8A8K64D4'));
+  await assert.rejects(run(stc,'project','init','--part','STC8A8K64D4'),/空目录/);
+  const arm=require('../stm32-project'),src=join(base,'cube'),dest=join(base,'arm');
+  const ioc=join(src,'RC.ioc');
+  await arm.write(ioc,'Mcu.UserName=STM32F103RCTx\nMcu.CPN=STM32F103RCT6\nProjectManager.TargetToolchain=CMake\nProjectManager.CompilerLinker=GCC\n');
+  for(const name of ['Core/Src/main.c','CMakeLists.txt','cmake/gcc-arm-none-eabi.cmake','cmake/stm32cubemx/CMakeLists.txt'])await arm.write(join(src,name),'STM32F103xE');
+  await apply(stm,'project','import','--source',ioc);
+  for(const dir of [stc,stm]){
+    const prefix=dir===stc?'':'Core/Src/';
+    await apply(dir,'group','add','--name','驱动');
+    const req=['module','new','--name','led','--group','驱动'];
+    const planned=await run(dir,...req);
+    if(dir===stc){
+      const api=require('../stc-project-service'),m=await api.inspect(dir);
+      const gui=await api.plan(dir,{stamp:m.stamp,action:'module',folder:'.',name:'led',group:'驱动'});
+      assert.deepEqual(gui.manifest,planned.config);
+      assert.deepEqual(gui.created.map(f=>f.path),planned.changes.slice(0,2).map(f=>f.path));
+    }
+    await apply(dir,...req);
+    await assert.rejects(run(dir,...req));
+    const rename=['file','rename','--file',prefix+'led.h','--name','light.h'];
+    const preview=await run(dir,...rename);
+    const file=join(dir,prefix+'led.c');
+    await fs.appendFile(file,'\n// unsaved elsewhere\n');
+    await assert.rejects(run(dir,...rename,'--apply',preview.planId),{code:'STALE'});
+    assert.match(await fs.readFile(file,'utf8'),/led\.h/);
+    await apply(dir,...rename);
+    assert.match(await fs.readFile(file,'utf8'),/light\.h/);
+    await apply(dir,'group','rename','--group','驱动','--name','业务');
+    await apply(dir,'group','unassign','--file',prefix+'led.c');
+    await apply(dir,'group','assign','--file',prefix+'led.c','--group','业务');
+    await apply(dir,'group','remove','--group','业务');
+    await apply(dir,'file','remove','--file',prefix+'led.c');
+    assert((await fs.stat(file)).isFile());
+    await apply(dir,'file','add','--source',file);
+    assert((await run(dir,'project','rescan')).files.includes(prefix+'led.c'));
+    await apply(dir,'folder','new','--name','utils');
+    await apply(dir,'include','add','--folder',prefix+'utils');
+    await apply(dir,'file','new','--folder',prefix+'utils','--name','keys.h');
+    await apply(dir,'include','remove','--folder',prefix+'utils');
+    await assert.rejects(run(dir,'file','new','--name','../oops.c'));
+    await assert.rejects(run(dir,'file','new','--name','secret.h','--folder','..'));
+    await assert.rejects(run(dir,'project','set','--key','compilerPath','--value','other'));
+    await apply(dir,'project','set','--key','name','--value','Demo');
+    assert.equal((await run(dir,'project','config')).config.name,'Demo');
+  }
+  await apply(stc,'project','set','--key','acceleration.integer','--value','false');
+  await apply(stc,'project','set','--key','warnAtBytes.rom','--value','100');
+  await assert.rejects(run(stc,'project','set','--key','acceleration.trig','--value','true'));
+  await assert.rejects(run(stc,'project','set','--key','warnAtBytes.rom','--value','999999'));
+  await apply(stm,'project','set','--key','defines','--value','FOO=42,LED');
+  await assert.rejects(run(stm,'project','set','--key','defines','--value','X=2;BAD'));
+  await apply(stm,'project','set','--key','profile','--value','Release');
+  // Simulate a second writer after revalidation, between the initial preview and commit.
+  const tx=require('../project-transaction'),cfg=join(stm,'mcu.json');
+  const opts=cli.parse(['--project',stm,'file','new','--name','race.c','--group','不存在']);
+  await assert.rejects(services.stm.management.plan(stm,opts));
+  delete opts.group;
+  await apply(stm,'group','add','--name','模块');
+  opts.group='模块';
+  const change=await tx.preview(stm,await services.stm.management.plan(stm,opts),opts,false);
+  const altered=(await fs.readFile(cfg,'utf8'))+'\n';
+  await fs.writeFile(cfg,altered);
+  await assert.rejects(tx.commit(change),/输入已改变/);
+  assert.equal(await fs.readFile(cfg,'utf8'),altered);
+  await assert.rejects(fs.stat(join(stm,'Core','Src','race.c')),{code:'ENOENT'});
+  assert((await fs.readdir(join(stm,'Core','Src'))).some(n=>n.startsWith('.mcu-recovery-')&&n.endsWith('race.c')));
+  const ide=join(stc,'STC8A8K64D4_Lab.stcproj.json');
+  await apply(join(base,'IDE'),'project','import','--source',ide);
+  const cube=join(base,'aicube');
+  await apply(cube,'project','init','--part','STC32G12K128','--layout','aicube');
+  await apply(join(base,'AiCubeCopy'),'project','import','--kind','aicube','--part','STC32G12K128','--source',cube);
+  await apply(dest,'project','import','--source',ioc);
+  await apply(dest,'module','new','--name','motor');
+  await apply(dest,'project','set','--key','profile','--value','Release');
+  assert.equal((await arm.read(dest)).build.profile,'Release');
+  assert.deepEqual((await run(dest,'project','files')).sources,['Core/Src/motor.c']);
+  assert.equal(await fs.readFile(join(dest,'CMakeLists.txt'),'utf8'),'STM32F103xE');
+  console.log('PASS project CLI preview, stale input, GUI parity, templates, CubeMX/AiCube/IDE imports, modules, groups, files and configuration');
+}
+test().catch(e=>{console.error(e);process.exitCode=1});

@@ -49,19 +49,19 @@ NEWISP_TEXT_EN(BaudClamped,       Normal,    "[波特率] 该系列最高 115200
 
 // ---- session: probe / handshake ----
 NEWISP_TEXT_EN(DetectingHid,      Normal,    "检测中（USB HID）...")
-NEWISP_TEXT_EN(DetectingSerial,   Normal,    "检测中（最多 500 轮自动重启）...")
+NEWISP_TEXT_EN(DetectingSerial,   Normal,    "检测中（等待芯片应答）...")
 NEWISP_TEXT_EN(DetectFailedNotHid,Error,     "打开 HID 设备失败，已停止")
 NEWISP_TEXT_EN(DetectHidLeftInIsp,Normal,    "[detect] 芯片仍停在 ISP 模式（未复位），可直接接着烧录")
 NEWISP_TEXT_EN(DetectFailedSerial,Error,     "打开串口失败，已停止")
 NEWISP_TEXT_EN(ChipNotFound,      Error,     "未检测到芯片")
 NEWISP_TEXT_EN(DetectOk,          Normal,    "检测成功: {0}")
-NEWISP_TEXT_EN(Handshaking,       Normal,    "[1/7] 握手（最多 500 轮自动重启）...")
+NEWISP_TEXT_EN(Handshaking,       Normal,    "[1/7] 握手（等待芯片应答）...")
 
 // ---- session: transport open failures ----
 NEWISP_TEXT_EN(BurnFailHidOpen,   Error,     "[Failed] HID 设备 - 打开失败，请检查设备是否被占用")
 NEWISP_TEXT_EN(BurnFailSerialOpen,Error,     "[Failed] 串口 - 打开失败，请检查设备是否被占用")
 NEWISP_TEXT_EN(BurnFailHidProbe,  Error,     "[Failed] 探测 - 未检测到芯片（确认已按住 BOOT 重新上电）")
-NEWISP_TEXT_EN(BurnFailSerialProbe,Error,     "[Failed] 握手 - 500 轮后仍未检测到芯片（检查类型是否选对）")
+NEWISP_TEXT_EN(BurnFailSerialProbe,Error,     "[Failed] 握手结束，未收到有效的芯片应答")
 NEWISP_TEXT_EN(BurnChipIdentified,Normal,    "[1/7] 已识别芯片")
 NEWISP_TEXT_EN(BurnHandshakeOk,   Normal,    "[1/7] 握手成功")
 

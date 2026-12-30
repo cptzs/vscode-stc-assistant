@@ -42,6 +42,7 @@ label{display:block;min-width:0}label>span{display:block;margin-bottom:5px}
 .modeChoice:has(:checked) strong{color:var(--blue)}
 .modeChoice input{margin:0;appearance:none;width:15px;height:15px;flex:none;border:1.5px solid var(--muted);border-radius:50%;background:var(--back)}
 .modeChoice input:checked{border-color:var(--blue);background:var(--blue);box-shadow:inset 0 0 0 3px var(--back)}
+.modeChoice:has(input:disabled){cursor:not-allowed;opacity:.55}
 .modeChoice:has(:focus-visible){outline:1px solid var(--vscode-focusBorder);outline-offset:2px}
 @media(forced-colors:active){.modeChoice input{appearance:auto}}
 .modeChoice span{margin:0}.modeChoice small{display:block;font-size:11px;margin-top:1px}
@@ -95,7 +96,7 @@ label{display:block;min-width:0}label>span{display:block;margin-bottom:5px}
 <div class="row"><h2 id="targetTitle"><span class="step">02</span>初始化后的下载模式</h2><small>单选 · 重新上电后验证</small></div>
 <div class="modeOptions" role="radiogroup" aria-labelledby="targetTitle">
 <label class="modeChoice"><input type="radio" name="targetMode" value="uart"><span><strong>串口 ISP</strong><small>串口下载</small></span></label>
-<label class="modeChoice"><input type="radio" name="targetMode" value="usb"><span><strong>USB ISP</strong><small>原生 USB 下载</small></span></label>
+<label class="modeChoice" id="usbChoice"><input type="radio" name="targetMode" value="usb"><span><strong id="usbLabel">USB ISP</strong><small id="usbCaption">原生 USB 下载</small></span></label>
 <label class="modeChoice"><input type="radio" name="targetMode" value="swd"><span><strong>SWD</strong><small>Link1D 下载与调试</small></span></label>
 </div>
 <label id="pinBox" hidden><span>SWD 引脚组</span><select id="pins"></select></label>
@@ -173,7 +174,7 @@ function client(){
     const writers=[['','自动匹配唯一设备'],...list.hid.map((d,i)=>[d.path,(i+1)+' · '+d.name+' · '+d.path])];
     if(usbPath&&!list.hid.some(h=>h.path===usbPath))writers.push([usbPath,'已保存的设备未连接']);
     fill('usbPath',writers,usbPath);
-    $('count').textContent='串口 '+list.ports.length+(list.ispUnavailable?'  ·  USB 未检测':'  ·  USB '+list.hid.length);
+    $('count').textContent='串口 '+list.ports.length+(model.swdBlock?'':list.ispUnavailable?'  ·  USB 未检测':'  ·  USB '+list.hid.length);
   }
   function assign(c){
     base={...c};dirty=false;
@@ -186,7 +187,10 @@ function client(){
     $('cfgBaud').value=speeds.includes(c.baud)?c.baud:'custom';
     $('cfgCom').value=c.port.slice(3);
     wire(c.port,c.usbPath,c.port);
-    for(const radio of targets)radio.checked=radio.value===c.method;
+    for(const radio of targets){
+      radio.disabled=radio.value==='usb'&&!!model.usbBlock;
+      radio.checked=!radio.disabled&&radio.value===c.method;
+    }
     tab='';
     $('saved').textContent='工程设置 · '+ui[c.method]+(c.method==='uart'&&c.port?'  '+c.port:'');
   }
@@ -201,7 +205,7 @@ function client(){
     return c;
   }
   function setting(){
-    const mode=targets.find(r=>r.checked)?.value;
+    const mode=targets.find(r=>r.checked&&!r.disabled)?.value;
     return mode==='swd'?{mode,pins:num('pins')}:{mode};
   }
   function select(id){
@@ -231,18 +235,20 @@ function client(){
     show('cfgManualPort',value('cfgPort')==='custom');show('cfgManualSpeed',value('cfgBaud')==='custom');
     const device=list.ports.find(d=>d.port===c.port);
     const description=device?[device.type,device.usb,device.bluetooth?'请确认蓝牙串口用途':''].filter(Boolean).join(' · '):c.port?'所选串口未连接':'接好串口后刷新列表';
-    $('portInfo').textContent=description+'。等到握手提示再冷启动目标板。';
+    $('portInfo').textContent=description+(model.target==='STC8A8K64D4'?
+      '。等串口就绪后按一次复位键并松开。复位脚作 I/O 时请给目标板断电再上电。':'。等到握手提示再冷启动目标板。');
     $('connTitle').textContent=usb?'原生 USB 接口':'串口连接';
     show('route',init);
     if(init){
       $('cfgHint').textContent=description+'。本次通过串口写入配置，看到握手提示后再冷启动目标板。';
       $('draftHint').textContent='工程当前设置为 '+ui[base.method]+'。写入成功后切换，实际模式需重新上电验证。';
       $('routeText').textContent=(c.port||'待选串口')+' 配置 → '+(ui[ch.mode]||'待选模式')+(useSwd?' · '+model.pins[ch.pins]:'');
-      $('next').textContent=useSwd?'关闭 USB ISP。'+model.swds[ch.pins]:
+      $('next').textContent=!ch.mode?'请选择初始化后的下载模式。':useSwd?'关闭 USB ISP。'+model.swds[ch.pins]:
         useUsb?'退出 SWD 仿真。'+model.usbGuide:
         '关闭 USB ISP 和 SWD 仿真。重新上电后，使用本次所选串口下载。';
     }
-    $('usbTip').textContent=model.usbGuide+' USB ISP 用于下载，源码调试通过 Link1D。';
+    $('usbTip').textContent=model.usbBlock||model.usbGuide+' USB ISP 用于下载，源码调试通过 Link1D。';
+    $('usbPath').disabled=!!model.usbBlock;
     $('swdNote').textContent='仅写程序，主频、复位脚和分区保持不变。'+
        '额外保护从'+(model.target.startsWith('STC32G')?'低地址向上':'程序区末尾向下')+'，实际以更大的保护范围为准。';
     const unavailable=!swd&&list.ispUnavailable;
@@ -251,11 +257,18 @@ function client(){
       swd?'保存仅切换工程接口，需使用已启用 SWD 仿真的芯片。':
       usb&&base.ircHz&&!model.usbHz.includes(base.ircHz)?'原主频档位不支持 USB，保存后将沿用芯片主频。':
       '保存仅切换工程接口，不会写入芯片。硬件参数请在右侧 STC 概览中调整。';
-    $('notice').textContent=[model.notice,tip,model.target.startsWith('STC32G')?'G 系列仅完成模拟验证，请先在实验板上确认。':''].filter(Boolean).join(' ');
-    $('notice').className=init||model.notice||model.target.startsWith('STC32G')?'note warn':'note';
+    const readOnly=usb&&model.usbBlock;
+    const legacy=model.swdBlock&&base.method!=='uart';
+    $('save').textContent=legacy?'保存并改用串口 ISP':'保存工程模式';
+    $('save').disabled=busy||!!(legacy&&!c.port);
+    const evidence=swd||init&&useSwd?model.swdEvidence:'';
+    $('notice').textContent=[model.notice,model.swdBlock||(readOnly?'可刷新 USB 设备列表。读取参数请使用 CLI 的 params read。':tip),
+      legacy&&'旧工程接口仍为 '+ui[base.method]+'。保存仅修改工程配置，不切换芯片。下载前请核对原硬件选项和实际启动模式。',
+      init&&model.usbBlock,evidence].filter(Boolean).join(' ');
+    $('notice').className=init||model.notice||readOnly||evidence||model.swdBlock?'note warn':'note';
     $('portInfo').textContent=unavailable?'当前只列出系统串口。':description;
     if(unavailable)$('cfgHint').textContent='ISP 不可用，无法写入下载模式。';
-    show('save',!init);show('debug',swd);show('write',init);
+    show('save',!init&&!readOnly);show('debug',swd);show('write',init);
     $('write').disabled=busy||!init||!!unavailable||!ui[ch.mode]||!device?.signature;
     $('write').title=unavailable||(!device?'请选择已连接的配置串口':'编译当前工程，通过串口写入程序和模式');
   }
@@ -270,11 +283,24 @@ function client(){
     const config=current();
     const data={target:value('model'),khz:num('swdKHz'),config,
       signature:list.ports.find(d=>d.port===config.port)?.signature};
-    if(tab==='init'&&action==='prepare')data.choice=setting();
+    if(action==='prepare'){
+      if(tab!=='init'||$('write').disabled)return;
+      data.choice=setting();
+    }
+    if(action==='save'&&model.usbBlock&&config.method==='usb')return;
+    if(action==='save'&&model.swdBlock&&base.method!=='uart')action='saveUart';
     lock(true);say('正在处理，请查看 STC 消息…');post(action,data);
   }
   function init(m){
     model=m;support=m.models.includes(m.target);$('app').hidden=false;
+    if(m.usbBlock&&!m.swdBlock){
+      $('usbChoice').title=m.usbBlock;
+      $('usbLabel').textContent='USB ISP · 只读';
+      $('usbCaption').textContent='不可切入此模式';
+      const usb=tabs.find(b=>b.dataset.tab==='usb');
+      usb.title=m.usbBlock;
+      usb.append(' · 只读');
+    }
     $('chip').textContent=m.target;$('project').textContent=m.project||'';
     fill('model',m.models.map(t=>[t,t]),m.target);
     for(const id of ['baud','cfgBaud'])fill(id,[...speeds.map(x=>[x,x]),['custom','自定义…']],m.saved.baud);
@@ -283,7 +309,7 @@ function client(){
     const k=m.chip.rom/1024,step=m.chip.step/1024;
     fill('reserve',choices(m.target.startsWith('STC32G')?k-64:k-step,step,'仅按实测分区保护'),0);
     assign(m.saved);select(m.focus);
-    if(!m.diag)say('日常下载请使用工具栏或 Ctrl+F7。');
+    if(!m.diag)say(m.swdBlock&&m.saved.method!=='uart'?'原设置尚未更改。':'日常下载请使用工具栏或 Ctrl+F7。');
   }
   for(const el of tabs)el.onclick=()=>{select(el.dataset.tab);say('');};
   $('fields').oninput=()=>{dirty=true;say(tab==='init'?'':'有未保存的修改。');draw();};

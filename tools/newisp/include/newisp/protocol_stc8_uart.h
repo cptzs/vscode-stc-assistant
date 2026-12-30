@@ -108,15 +108,15 @@ namespace stc {
                 // sending another one. Abort if late data arrives in this gap.
                 Delay(i ? 140 : (first ? 50 : 16));
                 auto tail = uart.Read(512, 0);
-                if (uart.ReadFailed()) { log(label+" result=read_error"); return false; }
-                if (!rx.empty() || !tail.empty()) { log(label+" result=unexpected_data"); return false; }
-                if (!uart.Write(request)) { log(label+" result=write_error"); return false; }
+                if (uart.ReadFailed()) { log(label+" result=read_error"+newisp::UartStamp()); return false; }
+                if (!rx.empty() || !tail.empty()) { log(label+" result=unexpected_data"+newisp::UartStamp()); return false; }
+                if (!uart.Write(request)) { log(label+" result=write_error"+newisp::UartStamp()); return false; }
                 const uint64_t start = Tick();
                 uint64_t next = start + (i ? 60 : 18), deadline = start + (i ? 2800 : 2100);
                 unsigned sent = 0;
                 auto trace = [&](const std::string& result) {
                     log(label+" result="+result+" ms="+std::to_string(Tick()-start)+
-                        " pulses="+std::to_string(sent)+" rx="+std::to_string(rx.size()));
+                        " pulses="+std::to_string(sent)+" rx="+std::to_string(rx.size())+newisp::UartStamp());
                 };
                 for (;;) {
                     auto part = uart.Read(512, 0);
@@ -169,7 +169,7 @@ namespace stc {
             CalibrationStage(7);
             // A fresh 2400 baud link is required for these counter values.
             if (uart.CurrentBaud()!=2400 || uart.ReadFailed()) {
-                log("STC_UART phase=1 result=link_error"); return false;
+                log("STC_UART phase=1 result=link_error"+newisp::UartStamp()); return false;
             }
 
             uint32_t userSpeed = m_status.userTargetFreq;
@@ -268,7 +268,7 @@ namespace stc {
             };
             auto pkt3Bytes = BuildPacket(pkt3);
             CalibrationStage(13);
-            if (!uart.Write(pkt3Bytes)) { log("STC_UART phase=3 result=write_error"); return false; }
+            if (!uart.Write(pkt3Bytes)) { log("STC_UART phase=3 result=write_error"+newisp::UartStamp()); return false; }
             log(I18n::Tr(I18n::Msg::LogTx, { "0x01", HexDump(pkt3Bytes) }));
 
             std::vector<uint8_t> resp3;

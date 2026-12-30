@@ -1,0 +1,21 @@
+{
+  "protocol": "mcu/1",
+  "part": "STM32F103RCT6",
+  "requires": [
+    "source.edit",
+    "check.file",
+    "build"
+  ],
+  "inputs": {
+    "patch": "text"
+  },
+  "steps": [
+    {"id":"inspect","cmd":"project info","args":{}},
+    {"id":"before","cmd":"source read","args":{"file":"Src/control.c"}},
+    {"id":"preview","cmd":"source diff","args":{"file":"Src/control.c","base":"@before.hash","input":"@input.patch"}},
+    {"id":"syntax","cmd":"check","args":{"scope":"file","file":"Src/control.c","input":"@input.patch"}},
+    {"id":"save","cmd":"source edit","args":{"file":"Src/control.c","base":"@before.hash","input":"@input.patch"}},
+    {"id":"compile","cmd":"build","args":{"profile":"Debug"}},
+    {"id":"usage","cmd":"memory report","args":{"artifact":"@compile.artifactId"}}
+  ]
+}

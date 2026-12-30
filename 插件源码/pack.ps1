@@ -1,9 +1,13 @@
-param([string]$Name = '')
+param()
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-$meta = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'package.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-if (!$Name) { $Name = 'STC-Assistant-' + $meta.version + '.vsix' }
+$spec = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'packages.json') -Raw -Encoding UTF8 | ConvertFrom-Json -AsHashtable
+foreach ($kind in $spec.Keys) {
+$prefix = if ($kind -eq 'stc') { '' } else { "$kind." }
+$metaFile = Join-Path $PSScriptRoot ($prefix+'package.json')
+$meta = Get-Content -LiteralPath $metaFile -Raw -Encoding UTF8 | ConvertFrom-Json
+$Name = $kind.ToUpperInvariant() + '-Assistant-' + $meta.version + '.vsix'
 if ($Name -notmatch '^[a-zA-Z0-9._-]+\.vsix$') { throw 'Use a simple VSIX file name' }
 $dest = Join-Path (Split-Path -Parent $PSScriptRoot) $Name
 $manifest = @"
@@ -13,11 +17,12 @@ $manifest = @"
     <Identity Language="en-US" Id="$($meta.name)" Version="$($meta.version)" Publisher="$($meta.publisher)" />
     <DisplayName>$([System.Security.SecurityElement]::Escape($meta.displayName))</DisplayName>
     <Description xml:space="preserve">$([System.Security.SecurityElement]::Escape($meta.description))</Description>
-    <Tags>stc,stc8,stc32,mcs51,mcs251,embedded</Tags>
+    <Tags>$($meta.keywords -join ',')</Tags>
     <Categories>Other</Categories>
     <GalleryFlags>Public</GalleryFlags>
     <Properties>
       <Property Id="Microsoft.VisualStudio.Code.Engine" Value="$($meta.engines.vscode)" />
+      <Property Id="Microsoft.VisualStudio.Code.ExtensionDependencies" Value="$($meta.extensionDependencies -join ',')" />
       <Property Id="Microsoft.VisualStudio.Code.ExtensionKind" Value="workspace" />
       <Property Id="Microsoft.VisualStudio.Code.ExecutesCode" Value="true" />
     </Properties>
@@ -47,6 +52,8 @@ $types = @'
   <Default Extension="zip" ContentType="application/zip"/>
   <Default Extension="H" ContentType="text/plain"/>
   <Default Extension="cpp" ContentType="text/plain"/>
+  <Default Extension="c" ContentType="text/plain"/>
+  <Default Extension="cmake" ContentType="text/plain"/>
   <Default Extension="png" ContentType="image/png"/>
   <Default Extension="svg" ContentType="image/svg+xml"/>
   <Default Extension="html" ContentType="text/html"/>
@@ -63,10 +70,15 @@ $zip = [IO.Compression.ZipFile]::Open($dest, [IO.Compression.ZipArchiveMode]::Cr
 try {
     Add-ArchiveText $zip 'extension.vsixmanifest' $manifest
     Add-ArchiveText $zip '[Content_Types].xml' $types
-    foreach ($file in 'package.json','icon.png','extension.js','upgrade.js','display.js','task.js','messages.js','memory.js','overview.js','quick.js','intelligence.js','semantic.js','semantic-provider.js','cpp.js','messages-panel.js','stc-messages.svg','ports.js','serial.js','baud-rates.js','serial-panel.js','serial-worker.js','generator.js','generator-host.js','generator-panel.js','generator-view.html','peripherals.js','peripheral-base.js','oled-font.json','module-zip.js','tree-actions.js','group-actions.js','download-report.js','isp-state.js','system-ports.js','offline.js','resources.js','resource-panel.js','stc-source.js','link.js','swd.js','layout.js','debug.js','source-map.js','watch.js','export-map.cjs','acceleration.js','arithmetic.cjs','mdu16.cjs','Link1D.exe','Link1D.cpp','workflow.js','settings.js','settings-panel.js','flash.js','hardware.js','chips.json','formats.js','runtime.js','standard.js','download.schema.json','newisp.exe','newisp-source.zip','newisp-LICENSE.txt','compiler.js','toolchain.js','distribution.js','project.js','templates.js','management.js','management-panel.js','project-items.js','navigation.js','toolbar.js','toolbar-panel.js','stc-board.svg','language.js','language.json','stc.schema.json','stc.tmLanguage.json','README.md','LICENSE') {
-        $to = if ($file -eq 'LICENSE') { 'LICENSE.txt' } else { $file }
-        [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, (Join-Path $PSScriptRoot $file), "extension/$to") | Out-Null
+    $shared = [ordered]@{'package.json'=$metaFile; 'README.md'=($prefix+'README.md'); 'LICENSE.txt'='LICENSE'; 'icon.png'='icon.png'}
+    foreach ($entry in $shared.Keys) {
+        $from = if ($entry -eq 'package.json') { $metaFile } else { Join-Path $PSScriptRoot $shared[$entry] }
+        [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $from, "extension/$entry") | Out-Null
     }
+    foreach ($file in $spec[$kind]) {
+        [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, (Join-Path $PSScriptRoot $file), "extension/$file") | Out-Null
+    }
+    if ($kind -eq 'stc') {
     $assets = Join-Path $PSScriptRoot 'offline'
     # Public and locally built VSIX files never redistribute vendor inputs.
     $names = @('include-manifest.json')
@@ -84,5 +96,8 @@ try {
     foreach ($name in $names) {
         [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, (Join-Path $assets $name), "extension/offline/$name") | Out-Null
     }
+    }
 } finally { $zip.Dispose() }
 Get-Item -LiteralPath $dest
+
+}

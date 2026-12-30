@@ -33,13 +33,22 @@ check('稀疏数据保留空洞、分离扇区',()=>{
  const old=Buffer.alloc(512,11),d=sw.merge(im.pages[1][1],old);
  assert.deepEqual(d.subarray(0,511),old.subarray(0,511));assert.equal(d[511],7);assert.equal(old[511],11);
 });
-check('G 系列本机 SWD，STC8 仅串口',()=>{
+check('G144 保持 SWD，G12 与 STC8 仅串口',()=>{
  assert.deepEqual(f.methods('STC8A8K64D4'),['uart']);
- for(const t of ['STC32G144K246','STC32G12K128'])f.validate({...f.defaults(t),method:'swd'},t);
+ f.validate({...f.defaults('STC32G144K246'),method:'swd'},'STC32G144K246');
+ assert.throws(()=>f.validate({...f.defaults('STC32G12K128'),method:'swd'},'STC32G12K128'),/暂停/);
 });
-for(const [t,id,bank,off,hi] of [['STC32G12K128','F7E3',254,8192,120],['STC32G144K246','F8D1',252,18432,119]]){
+for(const [t,id,bank,off,hi] of [['STC32G12K128','F7E3',254,8192,7],['STC32G144K246','F8D1',252,18432,3]]){
  const g={...f.defaults(t),method:'swd'},pr=layout.profile(t),begin=pr.start+8192;
  const info={khz:600,id,uid:id.toLowerCase()+'0102030405',limit:pr.rom-8192,partition:hi,edata:pr.edata,timing:24,begin,end:0xfffe00};
+ for(let partition=0;partition<=255;partition++){
+    const limit=pr.rom-(partition+1)*pr.step,begin=0x1000000-limit;
+    const snapshot={...info,partition,limit,begin};
+    if(limit>=65536){
+      check('G 系列分区 '+partition,()=>assert.deepEqual(layout.device(t,snapshot,600),{begin,end:0xfffe00}));
+      reject('伪造分区上限',()=>layout.device(t,{...snapshot,limit:limit+pr.step},600));
+    }else reject('越过复位向量',()=>layout.device(t,snapshot,600));
+ }
  const valid=banks(bank,off),im=sw.image(valid,g);
  check('低地址及跨段',()=>{
     assert.equal(sw.checkRange(info,im).begin,begin);

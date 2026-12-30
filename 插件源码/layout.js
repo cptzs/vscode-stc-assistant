@@ -10,6 +10,15 @@ const profiles=Object.freeze({
  STC32G144K246:{id:'F8D1',low:true,edata:16384}
 });
 const supported=t=>Object.hasOwn(profiles,t);
+// Evidence is scoped to a chip, interface and test setup, never permission to write.
+function swdEvidence(t){
+ switch(t){
+ case 'STC32F12K54':return 'F12K54 使用兼容编译配置，旧版有 Link1D 实板记录。请核对程序区和外设。';
+ case 'STC32G12K128':return 'G12 仅在 35 MHz 样本上通过 CLI 单页下载与调试（SWD1、100 kHz）。自动降速仍待实测。';
+ case 'STC32G144K246':return 'G144 的 SWD 仅通过模拟验证。请先核实 P4 线序和分区，暂不写入。';
+ default:return '';
+ }
+}
 const addr=n=>'0x'+n.toString(16).toUpperCase().padStart(6,'0');
 const speeds=[1000,600,300,100];
 function profile(t){
@@ -27,11 +36,17 @@ function bounds(t,reserve){
 }
 function device(t,info,khz){
  const p=profile(t);
+ const temporary=info?.temporaryMHz??0;
  if(info?.id!==p.id||info.khz!==khz||!speeds.includes(khz)||
-    !Number.isSafeInteger(info.partition)||info.partition<1||info.partition>255||
+    !Number.isSafeInteger(info.partition)||info.partition<0||info.partition>255||
     !Number.isSafeInteger(info.limit)||info.limit<unit||info.limit>p.rom||info.limit%unit||
-    info.limit!==info.partition*p.partitionUnit||info.edata!==p.edata||
+    info.limit!==(p.low?p.rom-(info.partition+1)*p.step:info.partition*p.partitionUnit)||info.edata!==p.edata||
     !Number.isSafeInteger(info.timing)||info.timing<0||info.timing>64||
+    (info.temporary24!==undefined&&info.temporary24!==(temporary===24))||
+    (temporary!==0&&(![24,35].includes(temporary)||p.id!=='F7E3'||info.timing!==0||info.clkSel!==0||
+      ![0,1].includes(info.clkDiv)||!(temporary===24?[1,65,129,193]:[3,67,131,195]).includes(info.ircBand)||
+      !Number.isInteger(info.temporaryTrim)||info.temporaryTrim<1||info.temporaryTrim>=info.irTrim||
+      !Number.isInteger(info.irTrim)||info.irTrim<1||info.irTrim>254))||
     typeof info.uid!=='string'||!/^[0-9a-f]{14}$/.test(info.uid)||info.uid.slice(0,4).toUpperCase()!==p.id)
    throw Error('Link1D 芯片型号、身份、速度或程序边界校验失败，已停止。');
  const b=bounds(t,p.rom-info.limit);
@@ -41,7 +56,7 @@ function device(t,info,khz){
 function image(hex,c,ideBytes=0){
  const t=c.target,p=profile(t);
  if(c.method!=='swd')throw Error('请选择 Link1D SWD。');
- require('./flash').validate(c,t);
+ require('./flash').validateStored(c,t);
  checkHex(hex);
  if(!Number.isSafeInteger(ideBytes)||ideBytes<0||ideBytes>p.rom)throw Error('工程 EEPROM 预留值非法。');
  const reserve=Math.max((c.swdReserveKiB??0)*1024,ideBytes);
@@ -87,4 +102,4 @@ function checkRange(info,im){
  }
  return {begin,end};
 }
-module.exports={image,checkRange,device,profile,supported,bounds,speeds,addr,unit,base};
+module.exports={image,checkRange,device,profile,supported,swdEvidence,bounds,speeds,addr,unit,base};

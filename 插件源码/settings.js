@@ -2,52 +2,8 @@
 const v=require('vscode'),fs=require('node:fs/promises'),path=require('node:path');
 const flash=require('./flash'),hw=require('./hardware'),layout=require('./layout'),ports=require('./ports');
 const project=require('./project'),{sha}=require('./distribution');
-const pins=['P3.0 / P3.1','P3.6 / P3.7','P1.6 / P1.7','P4.3 / P4.4'];
-const usbGuide='断电后接 MCU 原生 USB 数据口，按板卡说明拉低 P3.2 再上电，刷新查找 USB Writer。';
-const swdGuide=i=>'断电后将 Link1D 接至 '+pins[i]+' 并共地，重新上电后点「读取硬件参数」验证。';
-// The UART link is used once to write a single target mode. Never infer a
-// chip's boot state from the selected project method or persist the request.
-function plan(c,choice,saved=c){
-  if(!layout.supported(c.target)||c.method!=='uart'||saved.target!==c.target)
-    throw Error('只可通过串口为三款 STC32 修改下载模式。');
-  const method=choice?.mode,swd=method==='swd',usb=method==='usb';
-  if(!['uart','usb','swd'].includes(method)||!Object.hasOwn(choice,'mode')||
-    Object.keys(choice).some(k=>k!=='mode'&&!(swd&&k==='pins')))
-    throw Error('请只选择一种下载模式。');
-  const i=choice.pins;
-  if(swd&&(!Number.isInteger(i)||i<0||i>=pins.length))throw Error('请核对 SWD 引脚组。');
-  const mode=swd?'swd'+i:method;
-  const name=swd?'SWD':usb?'USB ISP':'串口 ISP';
-  const summary='写入后使用 '+name+(swd?'  ·  '+pins[i]+'，不启用 USB ISP':usb?'，退出 SWD 仿真':'，关闭 USB ISP 和 SWD 仿真');
-  const next=(swd?swdGuide(i):usb?usbGuide:'重新上电后通过串口 ISP 下载。')+
-    (usb&&!hw.usbFrequency(c.ircHz)?'本次串口可设置此频率。以后使用 USB 下载需选择 USB 支持的主频。':'');
-  const after={...saved,method,ircHz:0,eepromKiB:0,resetPin:'keep',usbPath:''};
-  if(method==='uart')Object.assign(after,{port:c.port,baud:c.baud});
-  if(swd)after.swdReserveKiB=Math.max(saved.swdReserveKiB||0,c.eepromKiB);
-  flash.validate(after,c.target,true);
-  if(swd)layout.bounds(c.target,after.swdReserveKiB*1024);
-  return {mode,name,summary,next,after};
-}
-function validated(target,draft,init=false){
-  if(!draft||draft.target!==target||init&&draft.method!=='uart')throw Error('工程型号或串口设置已变化。');
-  const c={...flash.defaults(target),...draft};
-  if(init)Object.assign(c,{ircHz:0,eepromKiB:0,resetPin:'keep'});
-  if(c.method==='swd'){
-    hw.verify(c);
-    c.swdReserveKiB=Math.max(c.swdReserveKiB,c.eepromKiB);
-    Object.assign(c,{ircHz:0,eepromKiB:0,resetPin:'keep'});
-  }
-  flash.validate(c,target,true);
-  if(c.method==='swd')layout.bounds(target,c.swdReserveKiB*1024);
-  return c;
-}
-async function fingerprint(dest){
-  const st=await fs.lstat(dest).catch(e=>{if(e.code!=='ENOENT')throw e;});
-  if(!st)return '';
-  if(!st.isFile()||st.nlink!==1||st.size>8192)throw Error('下载设置需为不超过 8 KiB 的普通文件。');
-  return sha(await fs.readFile(dest));
-}
-function create(ctx,out,ui,refresh,download){
+const {pins,usbGuide,swdGuide,plan,validated,fingerprint}=require('./stc-parameters');
+function create(ctx,out,ui,refresh,download,selectedTarget=()=>undefined){
   const panels=new Map(),writing=new Set();
   const quick=require('./quick');
   let pending;
@@ -74,10 +30,12 @@ function create(ctx,out,ui,refresh,download){
     };
     await check();
     if(m.action==='quickMode'){
-      if(!layout.supported(target))throw Error('该型号只支持串口。');
+      if(flash.accessBlock(target,c.method))return open(dir,'uart');
+      if(!flash.methods(target).includes('swd'))throw Error('该型号只支持串口。');
       return open(dir,'init');
     }
     if(m.action==='quickFlash'){
+      flash.assertWritable(c.target,c.method);
       if(c.method!=='swd')require('./isp-state').check();
       const signature=c.method==='uart'&&devices?.ports.find(p=>p.port===c.port)?.signature;
       if(c.method==='uart'&&!signature)throw Error('请选择已连接的串口。');
@@ -99,7 +57,10 @@ function create(ctx,out,ui,refresh,download){
     try{return await pending;}finally{pending=undefined;}
   });
   ctx.subscriptions.push({dispose(){for(const record of [...panels.values()])record.panel.dispose();}});
-  async function diagnostics(action){await open(undefined,action);}
+  async function diagnostics(action){
+    flash.assertAccessible(await selectedTarget(),'swd');
+    await open(undefined,action);
+  }
   async function open(dir,focus=''){
     if(!v.workspace.isTrusted)return;
     const diag=!dir,key=diag?'diagnostics':project.key(dir),old=panels.get(key);
@@ -110,7 +71,12 @@ function create(ctx,out,ui,refresh,download){
     const target=diag?'STC32F12K54':(await project.config(dir)).target;
     const dest=dir&&path.join(dir,flash.file);
     let stamp=diag?'':await fingerprint(dest),saved=flash.defaults(target),notice='';
-    if(dir)try{saved=validated(target,await flash.read(dir,target));}
+    if(dir)try{
+      const c=await flash.read(dir,target);
+      if(flash.accessBlock(target,c.method)){
+        saved=flash.validateStored(c,target,true);
+      }else saved=validated(target,c);
+    }
     catch(e){
       const a=await v.window.showWarningMessage('下载设置无法读取，需要从默认设置开始？',
         {modal:true,detail:e.message+' 保存时会覆盖原下载配置。'},'使用默认设置');
@@ -130,7 +96,7 @@ function create(ctx,out,ui,refresh,download){
     const disposed=panel.onDidDispose(()=>{ispChanged.dispose();closed=true;panels.delete(key);listener.dispose();disposed.dispose();});
     const check=async()=>{
       if(closed||!v.workspace.isTrusted)throw Error('面板已关闭或当前文件夹未受信任。');
-      if(diag)return;
+      if(diag){flash.assertAccessible(await selectedTarget(),'swd');return;}
       if(!v.workspace.getWorkspaceFolder(v.Uri.file(dir))||(await project.config(dir)).target!==target)
         throw Error('工程或型号已变更，请重新打开面板。');
       if(v.workspace.textDocuments.some(d=>d.isDirty&&[dest,path.join(dir,'stc.json')].some(p=>project.key(d.fileName)===project.key(p))))
@@ -139,6 +105,7 @@ function create(ctx,out,ui,refresh,download){
     };
     async function save(c){
       await check();
+      flash.assertWritable(target,c.method);
       flash.validate(c,target,true);
       if(!stamp||JSON.stringify(c)!==JSON.stringify(saved)||notice){
         stamp=await commit(dest,c,stamp);saved={...c};notice='';external=undefined;
@@ -149,7 +116,7 @@ function create(ctx,out,ui,refresh,download){
     async function scan(){
       if(diag||scanning||closed)return;
       scanning=true;
-      try{await send({type:'devices',...await ports.scan()});}
+      try{await send({type:'devices',...await ports.scan(undefined,target)});}
       catch(e){await send({type:'devices',error:e.message});}
       finally{scanning=false;}
     }
@@ -165,15 +132,17 @@ function create(ctx,out,ui,refresh,download){
       const action=m.action;
       if(action==='ready'){
         await send({type:'init',target,focus,diag,project:dir&&path.basename(dir),saved,notice,
-          chip:hw.limit(target),usbHz:hw.limit(target).hz.filter(hw.usbFrequency),speeds:layout.speeds,pins,models:Object.keys(require('./chips.json')).filter(layout.supported),
+          usbBlock:flash.writeBlock(target,'usb'),swdBlock:flash.accessBlock(target,'swd'),swdEvidence:layout.swdEvidence(target),
+          chip:hw.limit(target),usbHz:hw.limit(target).hz.filter(hw.usbFrequency),speeds:layout.speeds,pins,
+          models:Object.keys(require('./chips.json')).filter(t=>flash.methods(t).includes('swd')),
           usbGuide,swds:pins.map((_,i)=>swdGuide(i))});
         return scan();
       }
       if(action==='synced'&&external&&external.stamp===m.stamp&&!busy){
         stamp=external.stamp;saved=external.config;external=undefined;notice='';return;
       }
-      if(action==='log')return v.commands.executeCommand('stcAssistant.log');
-      if(action==='stop'){if(taskId)await v.commands.executeCommand('stcAssistant.stop',taskId);return;}
+      if(action==='log')return v.commands.executeCommand('mcuAssistant.log');
+      if(action==='stop'){if(taskId)await v.commands.executeCommand('mcuAssistant.stop',taskId);return;}
       if(busy)return;
       if(action==='scan')return scan();
       busy=true;let message='',error=false;
@@ -185,27 +154,34 @@ function create(ctx,out,ui,refresh,download){
         await check();
         if(action==='probe'||action==='inspect'){
           const t=diag?m.target:target,khz=m.khz;
+          flash.assertAccessible(t,'swd');
           if(!layout.supported(t)||!layout.speeds.includes(khz))throw Error('请选择受支持的型号和速度。');
           const label=action==='probe'?'识别芯片':'读取 '+t+' 硬件参数';
           if(!await v.window.showWarningMessage(label+'？',{modal:true,detail:'Link1D · '+khz+' kHz。可能复位或暂停目标，请关闭其他仿真会话。不会写入程序或选项。'},'开始检测')){message='已取消';return;}
           await check();
+          const probeTarget=diag&&action==='probe'?await selectedTarget()||t:t;
           const r=await run(action==='probe'?'probeBoard':'inspectBoard',step=>action==='probe'?
-            require('./link').show(v,out,step,khz):require('./swd').inspect(v,out,step,t,khz));
+            require('./stc-device-view').show(out,step,khz,probeTarget):require('./stc-device-view').inspect(out,step,t,khz));
           message=r?(r.model||t)+' · '+r.id+' · '+khz+' kHz，已断开。详细信息见 STC 消息。':'未完成检测，请查看 STC 消息。';
           error=!r;return;
         }
         if(diag)throw Error('此页仅支持检测。');
-        if(!['prepare','save','debug'].includes(action))throw Error('未识别的操作。');
+        if(!['prepare','save','saveUart','debug'].includes(action))throw Error('未识别的操作。');
+        if(action==='debug'||action==='prepare')flash.assertAccessible(target,'swd');
+        const blocked=flash.accessBlock(target,saved.method);
+        if(blocked&&action!=='saveUart')throw Error(blocked);
+        if(action==='saveUart'&&(!blocked||m.config?.method!=='uart'||!m.config?.port))
+          throw Error('请在下载模式中选择目标串口后再保存。');
         const c=validated(target,m.config,action==='prepare');
-        if(action==='save'){await save(c);message='已保存工程设置，未写入芯片。';return;}
+        if(action==='save'||action==='saveUart'){await save(c);message='已保存工程设置，未写入芯片。';return;}
         if(action==='debug'){
           if(c.method!=='swd')throw Error('请先选择 SWD。');
           await save(c);
-          const r=await v.commands.executeCommand('stcAssistant.linkDebug',v.Uri.file(dir));
+          const r=await v.commands.executeCommand('mcuAssistant.debug',v.Uri.file(dir));
           message=r?'已开始源码调试，可按 Shift+F5 停止。':'调试未启动，请查看 STC 消息。';return;
         }
-        if(c.method!=='swd')require('./isp-state').check();
         const init=plan(c,m.choice,saved);
+        require('./isp-state').check();
         if(!c.port||!m.signature)throw Error('请确认本次配置串口已连接并刷新列表。');
         const r=await run('provision',step=>download(dir,step,{config:{...c},init,signature:m.signature,check}));
         if(!r){error=true;message='未完成初始化，请查看 STC 消息。';return;}
@@ -222,4 +198,3 @@ function create(ctx,out,ui,refresh,download){
   return {open,diagnostics,wait:()=>pending};
 }
 module.exports={create,plan,validated,pins};
-

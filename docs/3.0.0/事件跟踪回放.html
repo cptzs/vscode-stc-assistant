@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>事件跟踪 · STM32F103RCT6</title>
+<style>
+:root{color-scheme:dark;--base:#181a1e;--edge:#343941;--text:#e0e5ec;--dim:#a3adbd;--acc:#7bd6bf;--blue:#85bcff;--gold:#f3be76}
+*{box-sizing:border-box}body{margin:auto;background:var(--base);color:var(--text);font:14px/1.65 "Segoe UI","Microsoft YaHei",sans-serif;max-width:1160px;padding:24px}h1{font-size:21px;margin:0}h2{font-size:14px;margin:0}small,p,th{color:var(--dim);font-weight:400}small{font-size:13px}p{margin:6px 0}header,nav,.bar,.tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,.bar{justify-content:space-between}header{margin-bottom:20px}
+button,select{font:inherit;background:#262930;color:inherit;border:1px solid var(--edge);border-radius:5px;cursor:pointer;padding:4px 12px}button:hover{background:#323842}button:focus-visible,select:focus-visible{outline:2px solid var(--blue)}nav{gap:20px;border-bottom:1px solid var(--edge)}nav button{border:0;border-radius:0;border-bottom:2px solid transparent;background:transparent;color:var(--dim);padding:8px 1px}nav button[aria-pressed=true]{border-bottom-color:var(--blue);color:var(--text)}
+.tag{font-size:13px;color:var(--acc);border:1px solid #355950;background:#1a302d;border-radius:5px;padding:2px 10px}
+#track{display:grid;grid-template-columns:repeat(64,1fr);gap:2px;height:34px;margin:15px 0 6px}#track button{border:0;padding:0;min-width:0;border-radius:2px;background:#46796f}#track .wrap{border-left:2px solid var(--gold)}#track .on{background:var(--acc)}#track .anchor{background:var(--blue)}#track button:hover{background:white}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:18px}b,td{font-variant-numeric:tabular-nums}b{font-size:19px;display:block;font-weight:500}em{font-style:normal;color:var(--gold)}.tools{margin:16px 0 12px}.tools span{margin-left:auto;color:var(--blue)}.grid{display:grid;grid-template-columns:1fr 260px;gap:20px}.scroll{overflow:auto;height:clamp(250px,42vh,520px)}table{width:100%;white-space:nowrap;border-collapse:collapse;text-align:left;font-size:13px}td,th{padding:6px 10px;border-bottom:1px solid #292d33}th{position:sticky;top:0;background:#23262c}tbody tr{cursor:pointer}tbody tr:hover{background:#252932}tbody tr[aria-selected=true]{background:#203c49;color:white}aside{border-left:1px solid var(--edge);padding-left:18px}code{color:var(--acc);font:14px/2 Consolas,monospace}article{padding:18px 0;border-bottom:1px solid var(--edge)}footer{color:var(--dim);margin-top:16px;font-size:13px}#detail{margin:14px 0}#detail b{font-size:16px}a{color:var(--blue)}@media(max-width:780px){body{padding:14px}.grid{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}aside{border:0;padding:0}.tools span{margin:0}nav{gap:12px}}
+</style>
+<header><div><h1>事件跟踪</h1><small>STM32F103RCT6　/　Arm CMSIS-View　/　协议 1.1</small></div><span class="tag">离线回放 · 模拟程序</span></header>
+<nav><button aria-pressed="true">事件记录</button><button aria-pressed="false">DWT 与计时</button><button aria-pressed="false">ITM 与 SWO</button></nav>
+<section>
+<div class="stats"><div><small>已写入 / 保留</small><b id="count"></b></div><div><small>已覆盖 / 固件丢弃</small><b id="loss"></b></div><div><small>记录间隔 · 模拟</small><b id="period"></b></div><div><small>时间源</small><b>DWT · 8 MHz</b></div></div>
+<div id="track"></div><div class="bar"><small>蓝色为基准，绿色为选中事件</small><small><em>│</em> 计数器回绕，时间轴连续</small></div>
+<div class="tools"><button id="prev">上一条</button><button id="next">下一条</button><button id="mark">设为基准</button><select id="mode" aria-label="数值格式"><option>十进制</option><option>十六进制</option></select><span id="diff"></span></div>
+<div class="grid"><div class="scroll"><table><thead><tr><th>记录号</th><th>相对时间 µs</th><th>事件</th><th>ticks</th><th>heartbeat</th></tr></thead><tbody></tbody></table></div>
+<aside><h2>事件详情</h2><div id="detail"></div><small>示例字段名来自测试工程。时间戳由模拟器注入，不代表实板性能。</small></aside></div>
+</section>
+<section hidden><article><h2>周期计数器　·　芯片支持</h2><p>实板读到 DWT_CTRL = 0x40000000。周期计数器可用，读取时没有启用计数。此示例采用模拟时钟。实际耗时取决于运行时计数频率和暂停状态。</p></article><article><h2>硬件数据断点　·　4 个比较器</h2><p>普通变量监视、停止式数据断点和连续数据跟踪有不同用途。数据断点与数据跟踪共享比较器。当前页面不占用任何资源。</p></article></section>
+<section hidden><article><h2>原生 SWO　·　<em>当前探针未声明支持</em></h2><p>Horco CMSIS-DAP v2　·　V208 v0.1　·　能力字节 13 01</p><p>芯片支持 NRZ。可换带 SWO 输入和采集支持的探针，或使用独立的 3.3 V UART RX 接收。</p></article><article><h2>外部接收　·　待验证</h2><p>核对 PB3 未占用后，将 PB3 / TRACESWO 连到 RX，另接共地。采集端只收不发。串口助手要释放同一端口。</p><p>规划通道包括 ITM 文本、二进制事件、PC 采样和中断跟踪。此页没有伪造任何 SWO 数据。</p></article></section>
+<footer>本页只解析内嵌的模拟 SRAM 快照，无需联网，不连接调试器。样本来自 F103 工程中实际编译的 Arm Event Recorder，首条保留记录作为时间零点。</footer>
+<script>
+const $=id=>document.getElementById(id)
+const view=s=>new DataView(Uint8Array.from(atob(s),ch=>ch.charCodeAt(0)).buffer)
+const info=view('AQABAUAAAADwAAAgZAAAIEAAACAAAAAA'), ram=view('AQBJ9lsAAABbAAAAAAAAAAEAAAAAEnoA8MYBAAEAAABrJ6Xh/////////////////////////////////////////3//////////////////////////////////////////f/////////////////////////////////////////9//////////////////////////////////////////38AAAAAAAAAAAAAAADQ+wAAzgEAAD8AAAABARALoAMBANUBAABAAAAAAQEQC3ALAQDcAQAAQQAAAAEBEAtAEwEA4wEAAEIAAAABARALEBsBAOoBAABDAAAAAQEQC+AiAQDxAQAARAAAAAEBEAuwKgEA+AEAAEUAAAABARALgDIBAP8BAABGAAAAAQEQC1A6AQAGAgAARwAAAAEBEAsgQgEADQIAAEgAAAABARAL8EkBABQCAABJAAAAAQEQC8BRAQAbAgAASgAAAAEBEAuQWQEAIgIAAEsAAAABARALYGEBACkCAABMAAAAAQEQCzBpAQAwAgAATQAAAAEBEAsAcQEANwIAAE4AAAABARAL0HgBAD4CAABPAAAAAQEQC6CAAQBFAgAAUAAAAAEBEAtwiAEATAIAAFEAAAABARALQJABAFMCAABSAAAAAQEQCxCYAQBaAgAAUwAAAAEBEAvgnwEAYQIAAFQAAAABARALsKcBAGgCAABVAAAAAQEQC4CvAQBvAgAAVgAAAAEBEAtQtwEAdgIAAFcAAAABARALIL8BAH0CAABYAAAAAQEQC/DGAQCEAgAAWQAAAAEBEAvA2v//ywAAgBoAAIABAQCbkOL//9IAAIAbAACAAQEAm2Dq///ZAACAHAAAgAEBAJsw8v//4AAAgB0AAIABAQCbAPr//+cAAIAeAACAAQEAm9ABAIDuAACAHwAAgAEBAIugCQCA9QAAgCAAAIABAQCLcBEAgPwAAIAhAACAAQEAi0AZAIADAQCAIgAAgAEBAIsQIQCACgEAgCMAAIABAQCL4CgAgBEBAIAkAACAAQEAi7AwAIAYAQCAJQAAgAEBAIuAOACAHwEAgCYAAIABAQCLUEAAgCYBAIAnAACAAQEAiyBIAIAtAQCAKAAAgAEBAIvwTwCANAEAgCkAAIABAQCLwFcAgDsBAIAqAACAAQEAi5BfAIBCAQCAKwAAgAEBAItgZwCASQEAgCwAAIABAQCLMG8AgFABAIAtAACAAQEAiwB3AIBXAQCALgAAgAEBAIvQfgCAXgEAgC8AAIABAQCLoIYAgGUBAIAwAACAAQEAi3COAIBsAQCAMQAAgAEBAItAlgCAcwEAgDIAAIABAQCLEJ4AgHoBAIAzAACAAQEAi+ClAICBAQCANAAAgAEBAIuwrQCAiAEAgDUAAIABAQCLgLUAgI8BAIA2AACAAQEAi1C9AICWAQCANwAAgAEBAIsgxQCAnQEAgDgAAIABAQCL8MwAgKQBAIA5AACAAQEAi8DUAICrAQCAOgAAgAEBAIuQ3ACAsgEAgDsAAIABAQCLYOQAgLkBAIA8AACAAQEAizDsAIDAAQCAPQAAgAEBAIsA9ACAxwEAgD4AAIABAQCL')
+const word=(v,i)=>v.getUint32(i,true), get=i=>word(ram,i)
+const n=word(info,4), start=word(info,8)-word(info,16), cursor=get(4), written=get(8), freq=get(20)
+const events=[]
+// Frozen snapshot. The example contains only complete two-value events in the retained window.
+for(let i=cursor-n;i<cursor;i++){
+ const pos=start+16*(i%n), h=get(pos+12)
+ const raw=[get(pos),get(pos+4),get(pos+8)]
+ if((h&0x0f000000)!==0x0b000000 || raw.some(x=>x>>>31!==h>>>31) || (h>>>20&15)!==(Math.floor(i/n)&15) || (h&65535)!==257)throw Error('样本格式不匹配')
+ const [ts,x,y]=raw.map((v,j)=>((v&0x7fffffff)|((h<<(3-j))&0x80000000))>>>0)
+ const last=events.at(-1), delta=last?((ts-last.ts)>>>0):0
+ events.push({i:i+1,ts,x,y,cycles:(last?.cycles||0)+delta,wrap:last&&ts<last.ts})
+}
+const micros=c=>c*1e6/freq, hex=x=>'0x'+x.toString(16).toUpperCase().padStart(8,'0')
+$('count').textContent=written+' / '+n
+$('loss').textContent=(written-n)+' / '+get(12)
+$('period').textContent=micros(events[1].cycles)+' µs'
+let selected=8,ref=0
+const body=document.querySelector('tbody')
+events.forEach((e,j)=>{
+ const bar=document.createElement('button')
+ bar.title='记录 '+e.i+' · '+micros(e.cycles)+' µs'
+ bar.setAttribute('aria-label',bar.title)
+ bar.onclick=()=>select(j,true)
+ $('track').append(bar)
+ const row=body.insertRow()
+ row.onclick=()=>select(j,false)
+ for(const v of [e.i,micros(e.cycles),'计数更新','',''])row.insertCell().textContent=v
+})
+function select(j,scroll){
+ selected=Math.max(0,Math.min(n-1,j))
+ const format=x=>$('mode').selectedIndex?hex(x):String(x)
+ events.forEach((e,k)=>{
+  const r=body.rows[k]
+  r.setAttribute('aria-selected',String(k===selected))
+  r.cells[3].textContent=format(e.x)
+  r.cells[4].textContent=format(e.y)
+  $('track').children[k].className=[e.wrap?'wrap':'',k===ref?'anchor':k===selected?'on':''].join(' ')
+ })
+ const e=events[selected],base=events[ref],d=e.cycles-base.cycles
+ $('diff').textContent='#'+base.i+' → #'+e.i+'　'+micros(d)+' µs'
+ $('detail').innerHTML='<b>#'+e.i+'　计数更新</b><code>Event ID　0x0101</code><p>组件 01　消息 01<br>线程上下文</p><p>原始计数<br><code>'+hex(e.ts)+'</code></p><p>相对基准<br><code>'+d+' cycles</code></p>'+(e.wrap?'<em>本条跨越计数器回绕</em>':'')
+ if(scroll)body.rows[selected].scrollIntoView({block:'center'})
+}
+$('mode').onchange=()=>select(selected,false)
+$('prev').onclick=()=>select(selected-1,true)
+$('next').onclick=()=>select(selected+1,true)
+$('mark').onclick=()=>{ref=selected;select(selected,false)}
+const tabs=document.querySelectorAll('nav button')
+tabs.forEach((b,i)=>b.onclick=()=>{tabs.forEach((t,k)=>t.setAttribute('aria-pressed',String(i===k)));document.querySelectorAll('section').forEach((s,k)=>s.hidden=k!==i)})
+select(selected,true)
+</script></html>

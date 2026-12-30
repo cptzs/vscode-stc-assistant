@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs/promises'),path=require('node:path'),crypto=require('node:crypto');
-const p=require('./project'),tree=require('./tree-actions'),templates=require('./templates');
+const p=require('./project'),tree=require('./project-rules'),templates=require('./templates');
 const eq=(a,b)=>p.key(a)===p.key(b);
 const match=(a,b)=>p.pattern(p.safe(a,true)).test(b);
 const stale='工程清单已变动，请刷新后重试。';
@@ -14,32 +14,7 @@ function model(root,cfg){
     excluded:cfg.raw.exclude||[],includes:cfg.includePaths,missing:cfg.missing,
     stamp:crypto.createHash('sha256').update(JSON.stringify([cfg.raw,files,cfg.directories,cfg.all])).digest('hex')};
 }
-function group(raw,name){
-  const g=raw.groups?.find(g=>g.name===name);
-  if(!g)throw Error(stale);
-  return g;
-}
-function shift(items,i,by){
-  if(![1,-1].includes(by)||i<0||i+by<0||i+by>=items.length)throw Error('已到达列表边界。');
-  items.splice(i+by,0,...items.splice(i,1));
-}
-function assign(raw,files,name){
-  const dest=name?group(raw,name):null,keys=new Set(files.map(p.key));
-  for(const g of raw.groups||[])g.files=g.files.filter(f=>!keys.has(p.key(p.safe(f))));
-  dest?.files.push(...files);
-}
-function alterGroup(raw,m){
-  const list=raw.groups??=[],g=m.action==='newGroup'?null:group(raw,m.group);
-  switch(m.action){
-    case 'newGroup':list.push({name:p.label(m.name),files:[]});break;
-    case 'renameGroup':g.name=p.label(m.name);break;
-    case 'dropGroup':list.splice(list.indexOf(g),1);if(!list.length)delete raw.groups;break;
-    case 'sortGroup':shift(list,list.indexOf(g),m.by);break;
-    case 'sortFile':shift(g.files,g.files.findIndex(f=>eq(p.safe(f),m.file)),m.by);break;
-    default:throw Error('无效的分组操作。');
-  }
-  p.validateGroups(raw);
-}
+const {alterGroup,assign,shift}=require('./project-groups').create(p,stale);
 function selected(names,allowed){
   const available=new Set(allowed);
   if(!Array.isArray(names)||!names.length||new Set(names).size!==names.length||
@@ -111,14 +86,14 @@ async function checkLib(name,buf){
   try{if(JSON.parse(buf.toString('utf8').replace(/^\uFEFF/,'')).magic==='WC251LIB')return;}catch{}
   throw Error(name+' 不是兼容的 STC 静态库，请使用 STC 工具生成的库或加入源码。');
 }
-// Only paths obtained from the native picker may point outside the workspace.
+// The caller supplies authorized absolute local paths, never editor URI objects.
 // A selected external source is copied byte for byte, never linked by absolute path.
-async function imports(root,dir,uris,data){
+async function imports(root,dir,paths,data){
   const added=[],created=[],seen=new Set();
   let bytes=0;
-  for(const u of uris){
-    if(u.scheme!=='file'||!/\.(c|h|lib)$/i.test(u.fsPath))throw Error('请选择本地的 .c、.h 或 .lib 文件。');
-    const full=u.fsPath,stat=await fs.lstat(full);
+  for(const full of paths){
+    if(typeof full!=='string'||!path.isAbsolute(full)||!/\.(c|h|lib)$/i.test(full))throw Error('请选择本地的 .c、.h 或 .lib 文件。');
+    const stat=await fs.lstat(full);
     if(!stat.isFile()||!eq(await fs.realpath(full),full))throw Error('不支持符号链接或非常规文件。');
     const rel=p.slash(path.relative(root,full));
     const generated=/^build\/[^/]+\.lib$/i.test(rel);

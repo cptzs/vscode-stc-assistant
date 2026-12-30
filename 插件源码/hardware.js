@@ -1,5 +1,4 @@
 'use strict';
-const fs=require('node:fs/promises'),path=require('node:path');
 const chips=require('./chips.json');
 const kind={keep:'沿用芯片复位脚设置',reset:'启用低电平复位',io:'关闭外部复位，作为 I/O'};
 const mhz=hz=>(hz/1000000).toFixed(4).replace(/0$/,'');
@@ -62,25 +61,4 @@ function decode(text,target){
   verify(c);
   return c;
 }
-async function readConfig(v,t){
-  const chosen=await v.window.showOpenDialog({title:'读取 AiCube-ISP 配置中的三项参数',canSelectMany:false,filters:{'AiCube-ISP':['cfg']}});
-  if(!chosen?.length)return;
-  const file=chosen[0].fsPath;
-  const st=await fs.lstat(file);
-  if(!st.isFile()||st.size>65536)throw Error('请选择普通 .cfg 文件。');
-  return decode(await fs.readFile(file,'utf8'),t);
-}
-async function exportConfig(v,dir,c,out){
-  const next=c;
-  const text=encode(next);
-  const action=await v.window.showWarningMessage('生成独立的 AiCube-ISP 6.97D 配置？',{modal:true,detail:options(next)+'\n其余硬件选项按该型号的原厂模板填写。加载后请核对看门狗、低压复位、仿真等选项。文件不会触发下载。'},'生成配置');
-  if(!action)return;
-  const save=await v.window.showSaveDialog({defaultUri:v.Uri.file(path.join(dir,c.target+'-AiCube.cfg')),filters:{'AiCube-ISP':['cfg']}});
-  if(!save)return;
-  if(save.scheme!=='file'||!save.fsPath.toLowerCase().endsWith('.cfg'))throw Error('请使用本地 .cfg 路径。');
-  await fs.writeFile(save.fsPath,text,{encoding:'ascii',flag:'wx'}).catch(e=>{if(e.code==='EEXIST')throw Error('目标已存在，请换文件名以保留原配置。');throw e;});
-  out.info('已生成 '+save.fsPath+'。在 AiCube-ISP 中使用“打开配置”。');
-  return next;
-}
-module.exports={usbFrequency,limit,kind,mhz,options,explicit,verify,checkUsb,encode,decode,readConfig,exportConfig};
-
+module.exports={usbFrequency,limit,kind,mhz,options,explicit,verify,checkUsb,encode,decode};

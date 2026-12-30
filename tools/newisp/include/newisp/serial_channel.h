@@ -24,6 +24,16 @@
 
 namespace stcisp {
 
+    // Windows DCB.Parity selects framing. fParity controls receive error
+    // reporting, which some bridges disable even with EVENPARITY selected.
+    enum class LineState { Mismatch, FramedOnly, Verified };
+    inline LineState CheckLine(uint32_t baud, bool even, uint32_t actualBaud,
+        uint8_t bits, uint8_t stop, uint8_t parity, bool checkRx) {
+        if (!baud || baud != actualBaud || bits != 8 || stop != 0 ||
+            parity != (even ? 2 : 0)) return LineState::Mismatch;
+        return even && !checkRx ? LineState::FramedOnly : LineState::Verified;
+    }
+
     // Descriptor of a discovered serial port.
     //
     // The three names exist because the operating system does not always know

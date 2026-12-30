@@ -369,6 +369,7 @@ nav{flex-wrap:wrap;gap:4px}
 <div id="warn" hidden></div>
 <section class="box preview"><div class="row"><div class="group"><h2>C 代码</h2><div class="seg" role="group" aria-label="输出方式"><button data-format="snippet" aria-pressed="true">函数片段</button><button data-format="module">独立模块</button><button data-format="example">完整示例</button></div></div>
 <button id="copy" class="primary" disabled><svg viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="14" rx="2"/><path d="M15 5V2H3v14h2"/></svg><span id="copyLabel">复制代码</span></button></div>
+<div class="row" id="isrStyle" hidden><label><input type="checkbox" id="compat" checked>中断兼容宏</label><small id="compatHint"></small><button class="text" id="copyCompat">复制 stc_compat.h</button></div>
 <div class="row" id="modFiles" hidden><div class="seg" role="group" aria-label="模块文件"><button data-file="c" id="modC"></button><button data-file="h" id="modH"></button></div><small id="modHint"></small></div>
 <div class="row" id="partSelector" hidden><div class="seg"><button data-part="body">关键函数</button><button data-part="globals">配套声明</button></div><small>声明放在函数之前</small></div><div id="empty">正在读取工程…</div><pre id="preview" tabindex="0" hidden></pre>
 <div id="callrow" class="row bottom" hidden><div class="group"><small>调用</small><code id="call"></code></div><button class="text" id="copyCall">复制调用</button></div>
@@ -564,7 +565,7 @@ const FONT=#FONT#;
    show('export',on);$('export').disabled=!on;
    for(const b of all('[data-part]'))press(b,b.dataset.part===part);
    if(!on)return;
-   if(format==='snippet')put('foot','文件顶部需引用 '+r.headers.map(h=>'<'+h+'>').join(' 和 ')+'。'+(parts?'配套声明单独复制到关键函数之前。':'')+' '+r.foot);
+   if(format==='snippet')put('foot','文件顶部需引用 '+r.headers.map(g.includeName).join(' 和 ')+'。'+(parts?'配套声明单独复制到关键函数之前。':'')+' '+r.foot);
    else put('foot',(format==='module'?'在 main.c 中添加 '+r.include+'。 ':'')+r.foot);
    if(format==='module')put('modHint',a.oled?'已连接 OLED 库':r.include);
    if(format==='snippet'&&parts)put('copyLabel',part==='globals'?'复制声明':'复制函数');
@@ -796,12 +797,13 @@ const FONT=#FONT#;
      model=null;chip=null;memory.clear();
      put('projectNote',d.note||'请在 STC助手中打开工程，并确认 stc.json 中的芯片型号。');
      $('preview').replaceChildren();$('viz').replaceChildren();
-     for(const id of ['summary','stats','modFiles','callrow','warn','partSelector'])show(id,false);
+     for(const id of ['summary','stats','modFiles','callrow','warn','partSelector','isrStyle'])show(id,false);
      put('call','');put('summary','');$('stats').replaceChildren();return;
    }
    const old=model;
    model=d;
    if(fresh){
+     $('compat').checked=true;
      shownTarget='';saved=oledSaved=null;avgKey='';avgStore={};forcedCS=null;
      memory.clear();mode=1;part='body';file='c';
      resetPWM(!!d.demo);
@@ -932,7 +934,7 @@ const FONT=#FONT#;
     put('core',chip.core);uartFields();updateMode();matrix();render();
   }
   function draft(){
-    return {...moreDraft(),tab,format,file,hz:hz(),target:model.target,
+    return {...moreDraft(),tab,format,file,hz:hz(),target:model.target,compat:check('compat'),
       uart:tab==='uart'?{id:+val('uartId'),pin:+val('uartPin'),source:+val('uartSource'),
         baud:+val('uartBaud'),clock:+val('uartClock'),
         irq:val('uartIrq')==='irq',priority:+val('uartPriority')}:undefined,
@@ -1004,7 +1006,7 @@ const FONT=#FONT#;
       }else if(full){
         put('foot',tab==='uart'?'完整示例逐字节回显，串口助手选择同一目标波特率和 8N1。':'示例含 main 函数，适合在空白文件中使用。');
       }else{
-        put('foot','请先在文件顶部引用 '+r.headers.map(h=>'<'+h+'>').join(' 和 ')+'。将片段粘贴在 main 外。'+
+        put('foot','请先在文件顶部引用 '+r.headers.map(g.includeName).join(' 和 ')+'。将片段粘贴在 main 外。'+
           (tab==='uart'?'如需现成的收发函数，请选“独立模块”。':''));
       }
     }catch(e){
@@ -1015,6 +1017,8 @@ const FONT=#FONT#;
       put('foot','只生成文本，不修改工程或芯片。');
     }
     refreshExtras(a,last?results:null);
+    show('isrStyle',last&&results.hasIsr);show('copyCompat',last&&results.hasIsr&&a.compat);
+    put('compatHint',a.compat?'使用 INTERRUPT(n)，可按需追加 USING(组号)。旧工程请先在「工程管理 → 兼容宏转换」中预览并更新兼容头。':'使用原始 interrupt 声明。');
     show('modFiles',last&&moduleMode);
     show('problem',!last);show('stats',last);show('summary',last);show('preview',last);show('empty',!last);show('callrow',last&&!full);
     $('copy').disabled=!last;$('copyCall').disabled=!last;
@@ -1062,11 +1066,12 @@ const FONT=#FONT#;
   });
   function copy(part){if(last)api.postMessage({action:'copy',part,input:last,epoch:model.epoch});}
   $('copy').onclick=()=>copy('code');$('copyCall').onclick=()=>copy('call');
+  $('copyCompat').onclick=()=>copy('compat');
   window.addEventListener('message',({data:d})=>{
-    if(!d)return;if(d.type==='copied'){message(d.part==='call'?'已复制调用语句':'已复制代码');return;}
+    if(!d)return;if(d.type==='copied'){message(d.part==='compat'?'已复制兼容头文件内容':d.part==='call'?'已复制调用语句':'已复制代码');return;}
     if(d.type==='exported'){message('已导出模块和示例。');return;}if(d.type==='failed'){message(d.message);return;}
     if(d.type!=='project')return;
     setProject(d);
   });
   api.postMessage({action:'ready'});
-})((#GENERATOR#)());</script></body></html>
+})((#GENERATOR#)(#COMPAT#));</script></body></html>

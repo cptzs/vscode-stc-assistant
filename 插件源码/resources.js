@@ -8,7 +8,7 @@ async function available(){
 }
 async function check(home,tools){
   const [active,headers]=await Promise.all([tools.running(),offline.inspect(home)]);
-  const ready=!!active&&!active.legacy;
+  const ready=!!active;
   const local=!ready&&await available();
   const rows=[{name:'STC251-CLI '+(ready?active.version:dist.pinned.version),
     purpose:'工程编译与静态库',state:ready?'ready':local?'local':'missing'}];

@@ -24,7 +24,7 @@ add_executable(newisp_tests
 target_link_libraries(newisp_tests PRIVATE newisp_transport)
 # test_options.cpp calls ParseCommandLine, which lives in the CLI target rather
 # than the transport library.
-target_sources(newisp_tests PRIVATE ${PROJECT_SOURCE_DIR}/src/cli/options.cpp)
+target_sources(newisp_tests PRIVATE ${PROJECT_SOURCE_DIR}/src/cli/options.cpp ${PROJECT_SOURCE_DIR}/src/cli/session.cpp)
 
 add_test(NAME newisp_tests COMMAND newisp_tests)
 

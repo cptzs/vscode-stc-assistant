@@ -1,0 +1,38 @@
+{
+  "protocol": "mcu/1",
+  "part": "STM32F103RCT6",
+  "requires": [
+    "build",
+    "flash.verify",
+    "debug.attach.halt",
+    "debug.leave.halt",
+    "watch.change",
+    "call.entry",
+    "irq.entry",
+    "debug.stack",
+    "debug.eval"
+  ],
+  "inputs": {
+    "target": "text",
+    "flashApproval": "text",
+    "debugApproval": "text"
+  },
+  "steps": [
+    {"id":"inspect","cmd":"project info","args":{}},
+    {"id":"lint","cmd":"check","args":{"scope":"project"}},
+    {"id":"compile","cmd":"build","args":{"profile":"Debug"}},
+    {"id":"usage","cmd":"memory report","args":{"artifact":"@compile.artifactId"}},
+    {"id":"plan","cmd":"flash plan","args":{"artifact":"@compile.artifactId","target":"@input.target","after":"halt","protect":"0x0803F000..0x0803FFFF"}},
+    {"id":"program","cmd":"flash apply","args":{"plan":"@plan.planId","approval":"@input.flashApproval"}},
+    {"id":"attach","cmd":"debug open","args":{"target":"@input.target","artifact":"@compile.artifactId","mode":"halt","receipt":"@program.receipt","approval":"@input.debugApproval"}},
+    {"id":"budget","cmd":"debug resources","args":{"session":"@attach.session"}},
+    {"id":"fault","cmd":"watch add","args":{"session":"@attach.session","stop":"@attach.stopId","expr":"g_control.fault","access":"change","action":"stop"}},
+    {"id":"renew","cmd":"call add","args":{"session":"@attach.session","stop":"@attach.stopId","function":"Control_Renew","edge":"entry","action":"stop","once":true}},
+    {"id":"timer","cmd":"irq add","args":{"session":"@attach.session","stop":"@attach.stopId","handler":"TIM1_CC_IRQHandler","action":"stop","once":true}},
+    {"id":"resume","cmd":"debug continue","args":{"session":"@attach.session","stop":"@attach.stopId"}},
+    {"id":"hit","cmd":"debug wait","args":{"session":"@attach.session","timeout-ms":10000}},
+    {"id":"caller","cmd":"debug stack","args":{"session":"@attach.session","stop":"@hit.stopId","depth":8}},
+    {"id":"phase","cmd":"debug eval","args":{"session":"@attach.session","stop":"@hit.stopId","expr":"g_control.action.phase"}},
+    {"id":"finish","cmd":"debug close","args":{"session":"@attach.session","stop":"@hit.stopId","leave":"halt"}}
+  ]
+}

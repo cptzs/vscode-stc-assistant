@@ -30,6 +30,23 @@ const cpp=require('../cpp'),intel=require('../intelligence'),tools=require('../t
 Module._load=load;
 
 async function test(){
+  const old='mcu-classroom.stc-classroom',current='lidranger.stc-assistant';
+  function auto(scope,multi=false,commands=[],engine='default'){
+    const values={'default.configurationProvider':scope.workspaceFolderValue??scope.workspaceValue??scope.globalValue,
+      'default.compileCommands':commands,intelliSenseEngine:engine};
+    return cpp.canSelectProvider({inspect:()=>scope,get:key=>values[key]},multi);
+  }
+  assert.equal(auto({workspaceValue:old}),false,'preserve installed provider');
+  vscode.extensions.getExtension=id=>id==='ms-vscode.cpptools'?{}:undefined;
+  assert.equal(auto({}),true);
+  assert.equal(auto({workspaceValue:old}),true);
+  assert.equal(auto({workspaceFolderValue:old},true),true);
+  assert.equal(auto({workspaceValue:old},true),false,'do not replace shared workspace settings');
+  assert.equal(auto({globalValue:old}),false);
+  assert.equal(auto({workspaceValue:old,workspaceFolderValue:'other'},true),false);
+  assert.equal(auto({workspaceValue:old},false,['db.json']),false);
+  assert.equal(auto({workspaceValue:old},false,[],'disabled'),false);
+  for(const workspaceValue of [current,'other',''])assert.equal(auto({workspaceValue}),false);
   let prefs,writes=0;
   const ctx={globalStorageUri:{fsPath:home},subscriptions:[],extension:{id:'lidranger.stc-assistant'},
     globalState:{get:(key,fallback)=>prefs??fallback,update:async(key,value)=>{prefs=value;writes++;}}};

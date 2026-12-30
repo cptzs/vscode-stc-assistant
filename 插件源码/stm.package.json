@@ -1,0 +1,206 @@
+{
+  "name": "stm-assistant",
+  "displayName": "STM Assistant for VS Code",
+  "description": "STM助手 · STM32F103 / CubeMX / Arm GCC / SWD",
+  "version": "3.1.1",
+  "icon": "icon.png",
+  "publisher": "lidranger",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/cptzs/vscode-stc-assistant.git"
+  },
+  "homepage": "https://github.com/cptzs/vscode-stc-assistant#readme",
+  "keywords": [
+    "STM32",
+    "F103",
+    "CubeMX",
+    "CMSIS-DAP",
+    "ST-LINK"
+  ],
+  "engines": {
+    "vscode": "^1.106.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./stm-extension.js",
+  "extensionKind": [
+    "workspace"
+  ],
+  "activationEvents": [
+    "onStartupFinished",
+    "workspaceContains:mcu.json"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    },
+    "virtualWorkspaces": {
+      "supported": false
+    }
+  },
+  "contributes": {
+    "breakpoints": [
+      {
+        "language": "c"
+      },
+      {
+        "language": "cpp"
+      }
+    ],
+    "configuration": {
+      "title": "STM助手",
+      "properties": {
+        "stmAssistant.openocd": {
+          "type": "string",
+          "scope": "machine",
+          "default": "",
+          "description": "OpenOCD 可执行文件绝对路径。留空查找 PATH 中的 openocd.exe。"
+        },
+        "stmAssistant.gcc": {
+          "type": "string",
+          "scope": "machine",
+          "default": "",
+          "description": "Arm 工具链 arm-none-eabi-gcc.exe 绝对路径。留空自动查找。"
+        },
+        "stmAssistant.cmake": {
+          "type": "string",
+          "scope": "machine",
+          "default": "",
+          "description": "cmake.exe 绝对路径，要求 CMake 3.22 或更高版本。"
+        },
+        "stmAssistant.ninja": {
+          "type": "string",
+          "scope": "machine",
+          "default": "",
+          "description": "ninja.exe 绝对路径。留空自动查找。"
+        },
+        "stmAssistant.firmware": {
+          "type": "string",
+          "scope": "machine",
+          "default": "",
+          "description": "本机 STM32Cube_FW_F1_V… 根目录。留空查找用户目录内的 STM32Cube/Repository。"
+        }
+      }
+    },
+    "commands": [
+      {
+        "command": "stmAssistant.traceFunction",
+        "title": "STM32：切换函数断点"
+      },
+      {
+        "command": "stmAssistant.traceWatch",
+        "title": "STM32：变量值改变时暂停"
+      },
+      {
+        "command": "stmAssistant.traceRead",
+        "title": "STM32：读取变量时暂停"
+      },
+      {
+        "command": "stmAssistant.traceAccess",
+        "title": "STM32：读写变量时暂停"
+      },
+      {
+        "command": "stmAssistant.traceRemove",
+        "title": "STM32：移除此变量的数据断点"
+      },
+      {
+        "command": "stmAssistant.probe",
+        "title": "STM助手：检测 SWD 目标"
+      },
+      {
+        "command": "stmAssistant.reset",
+        "title": "STM助手：复位并运行"
+      },
+      {
+        "command": "stmAssistant.resources",
+        "title": "STM助手：管理开发组件和工具链"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "stmAssistant.traceFunction",
+          "when": "mcuAssistant.platform == stm && mcuAssistant.arch == stm32 && editorLangId == c",
+          "group": "stm32@1"
+        },
+        {
+          "command": "stmAssistant.traceWatch",
+          "when": "mcuAssistant.platform == stm && mcuAssistant.arch == stm32 && editorLangId == c && debugState == stopped",
+          "group": "stm32@2"
+        },
+        {
+          "command": "stmAssistant.traceRead",
+          "when": "mcuAssistant.platform == stm && mcuAssistant.arch == stm32 && editorLangId == c && debugState == stopped",
+          "group": "stm32@3"
+        },
+        {
+          "command": "stmAssistant.traceAccess",
+          "when": "mcuAssistant.platform == stm && mcuAssistant.arch == stm32 && editorLangId == c && debugState == stopped",
+          "group": "stm32@4"
+        },
+        {
+          "command": "stmAssistant.traceRemove",
+          "when": "mcuAssistant.platform == stm && mcuAssistant.arch == stm32 && editorLangId == c && debugState == stopped",
+          "group": "stm32@5"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "stmAssistant.traceFunction",
+          "when": "mcuAssistant.platform == stm && mcuAssistant.arch == stm32"
+        },
+        {
+          "command": "stmAssistant.traceWatch",
+          "when": "mcuAssistant.platform == stm && mcuAssistant.arch == stm32 && debugState == stopped"
+        },
+        {
+          "command": "stmAssistant.traceRead",
+          "when": "mcuAssistant.platform == stm && mcuAssistant.arch == stm32 && debugState == stopped"
+        },
+        {
+          "command": "stmAssistant.traceAccess",
+          "when": "mcuAssistant.platform == stm && mcuAssistant.arch == stm32 && debugState == stopped"
+        },
+        {
+          "command": "stmAssistant.traceRemove",
+          "when": "mcuAssistant.platform == stm && mcuAssistant.arch == stm32 && debugState == stopped"
+        },
+        {
+          "command": "stmAssistant.probe",
+          "when": "mcuAssistant.arch == stm32"
+        },
+        {
+          "command": "stmAssistant.reset",
+          "when": "mcuAssistant.arch == stm32"
+        }
+      ]
+    },
+    "views": {
+      "stm32TracePanel": [
+        {
+          "id": "stmAssistant.traceView",
+          "name": "事件跟踪",
+          "type": "webview",
+          "when": "stmAssistant.hasProject"
+        }
+      ]
+    },
+    "viewsContainers": {
+      "panel": [
+        {
+          "id": "stm32TracePanel",
+          "title": "事件跟踪",
+          "icon": "stc-board.svg"
+        }
+      ]
+    }
+  },
+  "bugs": {
+    "url": "https://github.com/cptzs/vscode-stc-assistant/issues"
+  },
+  "extensionDependencies": [
+    "lidranger.mcu-assistant"
+  ]
+}

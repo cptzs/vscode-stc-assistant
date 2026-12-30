@@ -11,6 +11,7 @@
 // converts at the boundary; see src/transport.
 
 #include <cstdint>
+#include <cstdlib>
 #include <cstdio>
 #include <initializer_list>
 #include <string>
@@ -28,6 +29,20 @@ inline uint64_t NowMs()
     using namespace std::chrono;
     return (uint64_t)duration_cast<milliseconds>(
         steady_clock::now().time_since_epoch()).count();
+}
+
+// A session runs on one thread, from opening the UART to final cleanup.
+// Preserve the handshake round across a parity reopen and baud changes.
+inline thread_local unsigned uartRound=1;
+inline std::string UartRoundField(){return " round="+std::to_string(uartRound);}
+inline std::string UartStamp(){return " t="+std::to_string(NowMs())+UartRoundField();}
+inline bool AssistantSyncRequested(){
+#if defined(_WIN32)
+    const char* value=std::getenv("STC_ASSISTANT_RESET_SYNC");
+    return value && value[0]=='1' && value[1]=='\0';
+#else
+    return false;
+#endif
 }
 
 inline void SleepMs(uint32_t ms)

@@ -1,26 +1,18 @@
 'use strict';
-const v=require('vscode'),fs=require('node:fs/promises'),path=require('node:path'),{execFile}=require('node:child_process');
+const v=require('vscode'),path=require('node:path');
 const project=require('./project'),flash=require('./flash'),ports=require('./ports'),{sha}=require('./distribution');
-const stateKey=(dir,target)=>'stc.lastBuild.'+sha(project.key(dir)+'|'+target);
+const stateKey=(dir,target)=>'stcAssistant.lastBuild.'+sha(project.key(dir)+'|'+target);
 const quick=require('./quick'),isp=require('./isp-state');
-const ispKey=(dir,target)=>'stc.ispHint.'+sha(project.key(dir)+'|'+target);
-const faultKey=(dir,target)=>'stc.lastSWD.'+sha(project.key(dir)+'|'+target);
+const ispKey=(dir,target)=>'stcAssistant.ispHint.'+sha(project.key(dir)+'|'+target);
+const faultKey=(dir,target)=>'stcAssistant.lastSWD.'+sha(project.key(dir)+'|'+target);
 const {metrics}=require('./memory');
 // Only enumerate the selected transport. The HID metadata query never opens a target session.
 async function adapter(){
-  const exe=path.join(__dirname,'Link1D.exe');
-  if(sha(await fs.readFile(exe))!==require('./link').expected)throw Error('Link1D 工具校验失败');
-  return new Promise((resolve,reject)=>{
-    execFile(exe,['--list'],{cwd:__dirname,windowsHide:true,encoding:'utf8',timeout:4500,maxBuffer:32768},(error,text)=>{
-      try{
-        const item=JSON.parse(text.trim().split(/\r?\n/).at(-1));
-        if(!error&&item.event==='link'&&item.id==='34BF:1005')return resolve({level:'ok',label:'Link1D 在位',detail:'尚未与芯片握手'});
-        if(item.reason==='no-link1d')return resolve({level:'off',label:'未连接',detail:'未找到 STC-USB-Link1D'});
-        if(item.reason==='multiple-link1d')return resolve({level:'warn',label:'多台仿真器',detail:'请只接一台 Link1D'});
-        reject(Error('无法确认 Link1D 状态'));
-      }catch{reject(Error('无法枚举 Link1D'));}
-    });
-  });
+  const {available,reason}=await require('./link').linkList();
+  if(available)return {level:'ok',label:'Link1D 在位',detail:'尚未与芯片握手'};
+  if(reason==='no-link1d')return {level:'off',label:'未连接',detail:'未找到 STC-USB-Link1D'};
+  if(reason==='multiple-link1d')return {level:'warn',label:'多台仿真器',detail:'请只接一台 Link1D'};
+  throw Error('无法确认 Link1D 状态');
 }
 function presence(cfg,devices){
   if(devices.ispUnavailable)return {level:'warn',label:'ISP 不可用',
@@ -52,8 +44,9 @@ function create(ctx,post,visible){
     const same=active?.dir&&dir&&project.key(active.dir)===project.key(dir);
     const inSession=same&&active.debug;
     const device=inSession&&config?.method==='swd'?{level:'ok',label:'调试中',detail:'已连接目标 · '+info.target}:info?.device;
+    const lost=config?.method==='swd'&&info?.fault?.reason==='handshake'&&device?.label==='Link1D 在位';
     const data={type:'overview',project:dir?info?.name||path.basename(dir):'',target:info?.target,
-      config:config?connection(config):null,device,checked,scanning,reading,
+      config:config?connection(config):null,device:lost?{...device,level:'warn',detail:'上次目标握手失败'}:device,checked,scanning,reading,
       quick:config?quick.form(dir,config,info.devices):null,fault:info?.fault,lastIsp:info?.lastIsp,
       debugLink:inSession&&config?.method!=='swd',problem:info?.problem,
       latest:report||estimates.get(info?.key),diagnosis:dir?live.get(project.key(dir)):undefined};
@@ -66,6 +59,7 @@ function create(ctx,post,visible){
   async function scan(manual){
     clearTimeout(timer);
     if(closed||!visible()||!config||!dir||!v.workspace.isTrusted)return;
+    if(flash.accessBlock(config.target,config.method))return;
     if(!manual&&config.method!=='swd'&&isp.notice())return;
     if(active||(!manual&&!v.window.state.focused)){later();return;}
     if(scanning){pending=true;return;}
@@ -73,17 +67,10 @@ function create(ctx,post,visible){
     scanning=true;
     if(manual)show();
     try{
-      const devices=c.method==='swd'?undefined:await ports.scan();
+      const devices=c.method==='swd'?undefined:await ports.scan(undefined,c.target);
       const status=devices?presence(c,devices):await adapter();
       if(id===revision&&!closed&&!active){info.device=status;info.devices=devices;checked=Date.now();
-        if(info.lastIsp===undefined&&c.method==='uart'&&!devices.ispUnavailable&&c.target.startsWith('STC32')){
-          const sig=devices.ports.find(p=>p.port===c.port)?.signature;
-          const legacy=ctx.workspaceState.get('stc.previous.'+sha(dir));
-          if(sig&&legacy==='stc.settings23.download.'+sha(dir+JSON.stringify(c)+sig)){
-            info.lastIsp={from:'串口 ISP'};
-            void Promise.resolve(ctx.workspaceState.update(ispKey(dir,c.target),info.lastIsp)).catch(()=>{});
-          }
-        }}
+      }
     }catch(e){if(id===revision&&!closed&&!active)info.device={level:'warn',label:'检测失败',detail:e.message};}
     finally{
       scanning=false;show();
@@ -96,12 +83,18 @@ function create(ctx,post,visible){
     reading=true;
     try{
       const {target,raw}=await project.config(base);if(id!==revision)return;
-      const c=await flash.read(base,target);flash.validate(c,target,true);
+      const c=await flash.read(base,target),blocked=flash.accessBlock(target,c.method);
+      // Keep the saved transport visible. Do not poll it or silently select UART.
+      flash.validateStored(c,target,true);
       if(id!==revision)return;
       const same=config&&JSON.stringify(c)===JSON.stringify(config);
       const key=stateKey(base,target);
       info={target,key,name:raw.name,device:same?info.device:undefined,devices:same?info.devices:undefined,
         fault:ctx.workspaceState.get(faultKey(base,target)),lastIsp:ctx.workspaceState.get(ispKey(base,target))};
+      if(blocked){
+        info.device={level:'warn',label:'已暂停',detail:'请在下载模式中改用串口',hint:blocked};
+        info.fault=undefined;info.devices=undefined;
+      }
       config=c;if(!same)checked=0;
     }catch(e){
       if(id!==revision)return;
@@ -125,21 +118,12 @@ function create(ctx,post,visible){
   function record(base,result,published){
     if(closed||!result.memory)return;
     const key=stateKey(base,result.target);
-    const row={rows:metrics(result.target,result.memory),time:Date.now(),bytes:result.bytes,published};
+    const row={rows:Array.isArray(result.memory.rows)?result.memory.rows:metrics(result.target,result.memory),time:Date.now(),bytes:result.bytes,published};
     if(published){
       saved.set(key,row);
       void Promise.resolve(ctx.workspaceState.update(key,row)).catch(()=>{});
     }else if(!ctx.workspaceState.get(key)&&!saved.has(key)){
       estimates.set(key,row);
-      // Migrate from earlier versions using a byte-for-byte check, never by
-      // assuming that an arbitrary existing image was built from the editor.
-      if(result.hexDigest)void (async()=>{
-        const file=path.join(base,'build',result.target+'.hex');
-        const st=await fs.lstat(file);
-        if(!st.isFile()||st.size>1024*1024||estimates.get(key)!==row)return;
-        if(sha(await fs.readFile(file))!==result.hexDigest||estimates.get(key)!==row||closed)return;
-        estimates.set(key,{...row,matched:true,time:st.mtimeMs});show();
-      })().catch(()=>{});
     }
     show();
   }
@@ -181,8 +165,10 @@ function create(ctx,post,visible){
       }
       return;
     }
-    if(name==='refresh'){if(!active)await read();}
-    if(name==='settings'&&dir&&!active)await v.commands.executeCommand('stcAssistant.downloadMode',v.Uri.file(dir));
+    if(name==='refresh'){
+      if(!active)await read();
+    }
+    if(name==='settings'&&dir&&!active)await v.commands.executeCommand('mcuAssistant.downloadMode',v.Uri.file(dir));
   }
   const sub=v.window.onDidChangeWindowState(e=>{if(e.focused&&Date.now()-checked>3000)void scan(false);});
   const changed=isp.onChange(()=>{if(config&&config.method!=='swd'&&!active)select(dir,true);});

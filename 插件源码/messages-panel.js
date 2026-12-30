@@ -98,7 +98,7 @@ footer{padding:8px var(--g);border-top:1px solid var(--line);flex:none;font-size
 <div class="fill"><div class="cut" id="chip">工程概览</div><div class="cut" id="project"></div></div>
 <button id="refresh" title="刷新设备状态" aria-label="刷新设备状态"></button><button id="settings" title="下载模式" aria-label="下载模式"></button></header>
 <section id="dashboard" aria-label="工程和设备状态">
-<div class="sub" id="emptyProject">请打开或选择 STC 工程。</div>
+<div class="sub" id="emptyProject">请打开或选择单片机工程。</div>
 <div id="board" hidden>
 <button id="wire" title="查看下载模式"><span class="row"><span id="method"></span><span id="param" class="cut fill"></span></span>
 <span class="row" id="device"><span id="status"></span><span id="detail" class="cut sub"></span></span></button>
@@ -166,7 +166,7 @@ function client(){
     const serial=JSON.stringify(m);
     if(chartId===serial)return;
     chartId=serial;
-    $('memTitle').textContent=m?.matched?'与现有 HEX 一致':m&&!m.published?'当前代码估算':'上次成功编译';
+    $('memTitle').textContent=m&&!m.published?'当前代码估算':'上次成功编译';
     $('memTime').textContent=m?time(m.time):'';
     $('memTime').title=m?new Date(m.time).toLocaleString()+' · '+m.bytes+' B':'';
     const chart=$('chart');chart.replaceChildren();
@@ -174,7 +174,7 @@ function client(){
     if(!m){el(chart,'div','sub','按 F7 编译后显示存储占用');return;}
     // Old persisted builds only contained ROM, EDATA and XDATA.
     const values=new Map(m.rows.map(r=>[r.key,r]));
-    for(const key of ['ROM','XDATA','DATA','IDATA','EDATA','STACK']){
+    for(const key of ['Flash','RAM','ROM','XDATA','DATA','IDATA','EDATA','STACK']){
       const r=values.get(key);if(!r)continue;
       const label=key==='STACK'?'堆栈':key,known=Number.isFinite(r.used),valid=known&&r.limit>0;
       const n=valid?r.used/r.limit*100:0;
@@ -195,7 +195,7 @@ function client(){
       bar.setAttribute('aria-label',cell.title);
       bar.setAttribute('aria-valuetext',known?amount.textContent+' B':'未取得可靠数据');
     }
-    if(!values.has('STACK'))el(chart,'div','sub','按 F7 更新 DATA、IDATA 及堆栈');
+    if(values.has('ROM')&&!values.has('STACK'))el(chart,'div','sub','按 F7 更新 DATA、IDATA 及堆栈');
   }
   let current,pending=false,noteTimer;
   const panels={quickMethod:'method',quickClock:'ircHz',quickReset:'resetPin',quickEE:'eepromKiB'};
@@ -221,18 +221,21 @@ function client(){
   function drawQuick(s){
     const q=s.quick;$('quick').hidden=!q;if(!q)return;
     const swd=q.method==='swd',usb=q.method==='usb',only=q.methods.length===1;
-    const blocked=swd?'SWD 仅写程序，修改上电选项请用 ISP':'';
-    options('quickMethod',Object.entries(titles).map(([k,v])=>[k,v,!q.methods.includes(k)]),q.method,only,
-      only?'此型号仅支持串口 ISP':'选择本工程的下载接口，不改变芯片启动设置');
+    const blocked=q.writeBlock||(swd?'SWD 仅写程序，修改上电选项请用 ISP':'');
+    const transports=Object.entries(titles).filter(([k])=>!q.swdBlock||k==='uart'||k===q.method);
+    options('quickMethod',transports.map(([k,v])=>[k,q.swdBlock&&k!=='uart'?v+' · 暂停':k==='usb'&&q.usbBlock?v+' · 只读':v,!q.methods.includes(k)]),q.method,only,
+      q.swdBlock||(only?'此型号仅支持串口 ISP':q.usbBlock||'选择本工程的下载接口，不改变芯片启动设置'));
     $('quickLinkTitle').textContent=swd?'SWD 速率':usb?'USB Writer':'目标串口';
-    options('quickLink',q.pick,q.value,false);
-    options('quickClock',[[0,'沿用芯片'],...q.hz],q.ircHz,swd,blocked||(usb?'灰色档位不支持 USB 校准。沿用时芯片频率也需在支持范围内。':'目标上电 IRC 频率'));
-    options('quickReset',[['keep','沿用芯片'],['reset','低电平复位'],['io','普通 I/O']],q.resetPin,swd,blocked);
+    options('quickLink',q.pick,q.value,!!q.writeBlock,q.writeBlock);
+    options('quickClock',[[0,'沿用芯片'],...q.hz],q.ircHz,!!blocked,blocked||(usb?'灰色档位不支持 USB 校准。沿用时芯片频率也需在支持范围内。':'目标上电 IRC 频率'));
+    options('quickReset',[['keep','沿用芯片'],['reset','低电平复位'],['io','普通 I/O']],q.resetPin,!!blocked,blocked);
     const ee=[[0,'沿用分区']];
     for(let n=q.step;n<q.total;n+=q.step)ee.push([n,n+' KiB']);
-    options('quickEE',ee,q.eepromKiB,swd,blocked||'重新分区可能丢失数据，下载前请备份');
-    $('quickMode').hidden=only;$('quickMode').disabled=!!active||pending;
-    const ok=!q.ispUnavailable&&(s.device?.level==='ok'||s.device?.label==='串口在位');
+    options('quickEE',ee,q.eepromKiB,!!blocked,blocked||'重新分区可能丢失数据，下载前请备份');
+    $('quickMode').hidden=only&&!q.accessBlock;$('quickMode').disabled=!!active||pending;
+    $('quickMode').textContent=q.accessBlock?'改用串口…':'初始化芯片';
+    $('quickMode').title=q.accessBlock||'通过串口写入目标芯片的下载模式';
+    const ok=!q.writeBlock&&!q.ispUnavailable&&(s.device?.level==='ok'||s.device?.label==='串口在位');
     $('quickFlash').disabled=!!active||pending||!ok;
     $('quickFlash').title=q.ispUnavailable||(ok?'立即编译并覆盖程序 · Ctrl+F7':'请连接并选择设备，然后刷新');
     const hint=$('quickHint');
@@ -240,7 +243,10 @@ function client(){
       (q.eepromKiB?'重新分区前请备份。':'')+(only?'设置自动保存':'ISP 写入会退出 SWD 仿真');
     hint.title=swd?'速率是 SWD 通信速度，与主频无关。':'切换下拉框只保存工程设置。点击下载会覆盖程序并写入所选硬件参数。';
     hint.className=swd&&!s.lastIsp||only&&!q.eepromKiB?'sub':'warn';
-    if(q.ispUnavailable){
+    if(q.writeBlock){
+      hint.textContent=q.accessBlock?'原接口已暂停，设置未更改':'USB ISP 仅可读取 · 已保护程序区';
+      $('quickFlash').title=hint.title=q.writeBlock;hint.className='warn';
+    }else if(q.ispUnavailable){
       hint.textContent='ISP 已暂停 · 可按 F7 编译，手动刷新串口';
       hint.title=q.ispUnavailable;hint.className='warn';
     }
@@ -274,15 +280,14 @@ function client(){
     $('refresh').classList.toggle('busy',!!s.scanning);
     $('refresh').title=s.checked?'重新检测 · 上次 '+time(s.checked):'刷新设备状态';
     $('emptyProject').hidden=!!s.config;$('board').hidden=!s.config;
-    if(!s.config){$('emptyProject').textContent=s.problem||(s.reading?'读取设置…':'请打开或选择 STC 工程。');return;}
+    if(!s.config){$('emptyProject').textContent=s.problem||(s.reading?'读取设置…':'请打开或选择单片机工程。');return;}
     const d=s.device||{level:'off',label:'待检测',detail:''};
     $('method').textContent=s.config.link;$('param').textContent=s.config.setting;
     $('wire').title=s.config.link+' · '+s.config.setting+'\n'+(d.hint||d.detail)+'\n点击打开下载模式';
     $('wire').disabled=!!active;
+    if(s.settingsTitle)$('wire').title=s.settingsTitle;
     $('status').textContent=d.label;$('status').className=d.level;
-    const lost=s.quick?.method==='swd'&&s.fault?.reason==='handshake'&&d.label==='Link1D 在位';
-    if(lost)$('status').className='warn';
-    $('detail').textContent=s.debugLink?'本次通过 SWD 调试':lost?'上次目标握手失败':d.detail;
+    $('detail').textContent=s.debugLink?'本次通过 SWD 调试':d.detail;
     $('detail').title=d.detail+(d.hint?' · '+d.hint:'');
     drawQuick(s);drawChart(s.latest);
     const check=s.diagnosis||{text:'等待源文件',kind:'off'};

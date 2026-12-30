@@ -105,18 +105,4 @@ async function projectRow(dir){
   row.children=structure(dir,cfg,extra);
   return row;
 }
-function tree(ctx,dirs,select,dragAndDropController){
-  const change=new v.EventEmitter();
-  const provider={
-    getTreeItem:item=>item,
-    getChildren:node=>node?(node.children||[]):Promise.all(dirs().map(projectRow)),
-    onDidChangeTreeData:change.event
-  };
-  const view=v.window.createTreeView('stcAssistant.files',{treeDataProvider:provider,showCollapseAll:true,canSelectMany:true,dragAndDropController});
-  ctx.subscriptions.push(view,change,view.onDidChangeSelection(e=>{
-    const dir=e.selection[0]?.projectDir;
-    if(dir)select(dir);
-  }));
-  return ()=>change.fire(undefined);
-}
-module.exports={tree,structure,projectRow};
+module.exports={structure,projectRow};
